@@ -1,12 +1,24 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 // Layouts
 import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
+import PublicLayout from './layouts/PublicLayout';
+
+// Lazy-loaded Public Website Pages
+const HomePage = lazy(() => import('./pages/public/HomePage'));
+const FeaturesPage = lazy(() => import('./pages/public/FeaturesPage'));
+const SolutionsPage = lazy(() => import('./pages/public/SolutionsPage'));
+const AboutPage = lazy(() => import('./pages/public/AboutPage'));
+const FaqPage = lazy(() => import('./pages/public/FaqPage'));
+const ContactPage = lazy(() => import('./pages/public/ContactPage'));
+const DemoRequestPage = lazy(() => import('./pages/public/DemoRequestPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/public/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('./pages/public/TermsOfServicePage'));
+const PublicNotFoundPage = lazy(() => import('./pages/public/PublicNotFoundPage'));
 
 // Auth Pages
 import Login from './pages/auth/Login';
@@ -74,7 +86,6 @@ import ExaminationResults from './pages/examination/Results';
 import DateSheets from './pages/examination/DateSheets';
 
 // Common Pages
-import NotFound from './pages/common/NotFound';
 import Unauthorized from './pages/common/Unauthorized';
 import Profile from './pages/common/Profile';
 
@@ -82,30 +93,6 @@ import Profile from './pages/common/Profile';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 const App = () => {
-  const { user } = useAuth();
-
-  const getDefaultRoute = () => {
-    if (!user) return '/login';
-    switch (user.role) {
-      case 'superadmin':
-        return '/superadmin/dashboard';
-      case 'admin':
-        return '/admin/dashboard';
-      case 'teacher':
-        return '/teacher/dashboard';
-      case 'student':
-        return '/student/dashboard';
-      case 'parent':
-        return '/parent/dashboard';
-      case 'coordinator':
-        return '/coordinator/dashboard';
-      case 'examination':
-        return '/examination/dashboard';
-      default:
-        return '/login';
-    }
-  };
-
   return (
     <>
       <ToastContainer
@@ -121,8 +108,28 @@ const App = () => {
         theme="colored"
       />
 
-      <Routes>
-        {/* Auth Routes */}
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#070D19]">
+            <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+        }
+      >
+        <Routes>
+          {/* Public Marketing Website Routes */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/solutions" element={<SolutionsPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/request-demo" element={<DemoRequestPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+          </Route>
+
+          {/* Auth Routes */}
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -261,7 +268,6 @@ const App = () => {
         </Route>
 
         {/* Common Routes */}
-        <Route path="/" element={<Navigate to={getDefaultRoute()} replace />} />
         <Route
           path="/profile"
           element={
@@ -273,8 +279,11 @@ const App = () => {
           <Route index element={<Profile />} />
         </Route>
         <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="*" element={<NotFound />} />
+        <Route element={<PublicLayout />}>
+          <Route path="*" element={<PublicNotFoundPage />} />
+        </Route>
       </Routes>
+      </Suspense>
     </>
   );
 };

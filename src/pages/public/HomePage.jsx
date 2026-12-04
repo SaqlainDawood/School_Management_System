@@ -1,544 +1,393 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  FiArrowRight,
-  FiUsers,
-  FiCheckCircle,
-  FiAward,
-  FiDollarSign,
-  FiLayers,
-  FiBarChart2,
-  FiBell,
-  FiShield,
-  FiBookOpen,
-  FiGrid,
-  FiSliders,
-  FiMonitor,
-} from 'react-icons/fi';
+import { FiArrowRight, FiCheckCircle, FiVolume2, FiCalendar, FiBook, FiAward, FiLogIn } from 'react-icons/fi';
+import HeroCarousel from '../../components/public/HeroCarousel';
 import PublicSeo from '../../components/public/PublicSeo';
-import {
-  HeroDashboardMockup,
-  InteractiveDashboardShowcase,
-} from '../../components/public/DashboardPreview';
-import FaqAccordion from '../../components/public/FaqAccordion';
-import TestimonialsSection from '../../components/public/TestimonialsSection';
+import { schoolConfig } from '../../config/schoolConfig';
 
-const WHY_CHOOSE_ITEMS = [
-  {
-    title: 'All-in-One School Management',
-    desc: 'Unifies students, faculty, attendance, timetables, exams, grading, fee vouchers, library, and transport.',
-    icon: FiGrid,
-  },
-  {
-    title: 'Easy-to-Use Interfaces',
-    desc: 'Clean, structured workflows designed for daily administrative and classroom tasks.',
-    icon: FiMonitor,
-  },
-  {
-    title: 'Reduced Administrative Workload',
-    desc: 'Streamlines fee voucher generation, attendance registers, and result publishing.',
-    icon: FiSliders,
-  },
-  {
-    title: 'Centralized Information',
-    desc: 'Keeps academic records, class rosters, and announcements organized in one system.',
-    icon: FiLayers,
-  },
-  {
-    title: 'Secure Access Controls',
-    desc: 'Role-based portal access keeps each user focused on their authorized modules.',
-    icon: FiShield,
-  },
-  {
-    title: 'Responsive Experience',
-    desc: 'Adapts smoothly across mobile phones, tablets, laptops, and desktop screens.',
-    icon: FiCheckCircle,
-  },
-  {
-    title: 'Improved Organization',
-    desc: 'Structured directories for classes, subjects, date sheets, and vehicle routes.',
-    icon: FiBookOpen,
-  },
-  {
-    title: 'Efficient Academic Operations',
-    desc: 'Connects teaching staff, students, and parents around shared academic schedules.',
-    icon: FiBarChart2,
-  },
-];
+/* ─── Section Label ─── */
+const SectionLabel = ({ children }) => (
+  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C8A45D] mb-2">{children}</p>
+);
 
-const ONBOARDING_STEPS = [
-  {
-    step: '01',
-    title: 'Request a Demo',
-    desc: 'Share your school profile and operational goals so our team can walk you through the platform.',
-  },
-  {
-    step: '02',
-    title: 'Configure Your School',
-    desc: 'Set up your school institution profile, academic year settings, and administrative preferences.',
-  },
-  {
-    step: '03',
-    title: 'Set Up Users and Classes',
-    desc: 'Create classes, sections, and subjects, then enroll students, teachers, parents, and staff.',
-  },
-  {
-    step: '04',
-    title: 'Start Managing Your School',
-    desc: 'Run daily attendance, publish timetables, schedule exams, issue fee vouchers, and track progress.',
-  },
-];
+/* ─── Gold Button ─── */
+const GoldBtn = ({ to, children }) => (
+  <Link to={to} className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C8A45D] text-white text-sm font-bold rounded-sm hover:bg-[#b8923d] transition-colors">
+    {children} <FiArrowRight className="w-4 h-4" />
+  </Link>
+);
 
-const ROLE_SOLUTIONS = [
-  {
-    role: 'School Administrators',
-    badge: 'Admin Portal',
-    summary: 'Centralized administration, monitoring, reporting, and daily school operations.',
-    points: [
-      'Student & faculty directory management',
-      'Class, section, and subject assignments',
-      'Fee management with printable PDF vouchers',
-      'Timetable, transport, library, and notice board control',
-    ],
-  },
-  {
-    role: 'Teachers',
-    badge: 'Teacher Portal',
-    summary: 'Class management, attendance, timetables, academic activities, and student performance.',
-    points: [
-      'View assigned classes and student rosters',
-      'Mark daily attendance by class and date',
-      'Create and manage coursework assignments',
-      'Enter assessment marks and review results',
-    ],
-  },
-  {
-    role: 'Students',
-    badge: 'Student Portal',
-    summary: 'Academic information, schedules, results, and available learning-related features.',
-    points: [
-      'Track personal attendance records and history',
-      'Access weekly class timetables and room schedules',
-      'View coursework assignments and exam results',
-      'Review fee records and download vouchers',
-    ],
-  },
-  {
-    role: 'Parents',
-    badge: 'Parent Portal',
-    summary: 'Student progress, attendance, announcements, and available fee information.',
-    points: [
-      'Monitor linked children profiles in one place',
-      'Stay updated on daily attendance records',
-      'Review published exam results and grades',
-      'Check fee statuses and school announcements',
-    ],
-  },
-];
+/* ─── Outline Button ─── */
+const OutlineBtn = ({ to, children }) => (
+  <Link to={to} className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#0B1739] text-[#0B1739] text-sm font-bold rounded-sm hover:bg-[#0B1739] hover:text-white transition-colors">
+    {children} <FiArrowRight className="w-4 h-4" />
+  </Link>
+);
 
 const HomePage = () => {
+  const [galleryFilter, setGalleryFilter] = useState('All Photos');
+
+  const filteredGallery = schoolConfig.gallery.filter(
+    (img) => galleryFilter === 'All Photos' || img.cat === galleryFilter
+  );
+
   return (
     <>
-      <PublicSeo
-        title="Transform the Way Your School Operates"
-        description="Manage your school's academic and administrative operations through one powerful, unified platform."
-      />
+      <PublicSeo title={`${schoolConfig.name} — ${schoolConfig.motto}`} description={schoolConfig.tagline} />
 
-      {/* 1. Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#070E1F] via-[#0B1733] to-[#0F2147] text-white pt-16 pb-20 lg:pt-24 lg:pb-28">
-        {/* Subtle Background Grid & Ambient Glow */}
-        <div
-          className="absolute inset-0 opacity-[0.07] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-        <div className="absolute top-0 right-0 w-[520px] h-[520px] bg-indigo-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[420px] h-[420px] bg-blue-600/15 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4 pointer-events-none" />
+      {/* 1. Hero Carousel */}
+      <HeroCarousel />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* Hero Copy */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Unified School Management Platform</span>
+      {/* 2. Announcements Bar */}
+      <section className="bg-white border-b border-gray-100 py-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-7 h-7 rounded bg-[#0B1739] flex items-center justify-center">
+                <FiVolume2 className="w-3.5 h-3.5 text-[#C8A45D]" />
               </div>
+              <span className="text-xs font-bold text-[#0B1739] uppercase tracking-wider">Latest Announcements</span>
+            </div>
+            <div className="flex flex-wrap gap-x-10 gap-y-2 flex-1">
+              {schoolConfig.announcements.map((a) => (
+                <div key={a.id} className="flex items-start gap-2 text-sm">
+                  <FiCalendar className="w-3.5 h-3.5 text-[#C8A45D] mt-0.5 shrink-0" />
+                  <div>
+                    <span className="font-bold text-[#0B1739]">{a.label}</span>
+                    <span className="text-slate-500 ml-1.5">{a.text}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Link to="/news" className="text-xs font-bold text-[#C8A45D] flex items-center gap-1 shrink-0 hover:underline">
+              View All <FiArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.12] text-white">
-                Transform the Way Your School Operates
-              </h1>
-
-              <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
-                Manage your school&apos;s academic and administrative operations through one powerful, unified platform.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <Link
-                  to="/request-demo"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#2563EB] to-[#4F46E5] hover:from-[#1D4ED8] hover:to-[#4338CA] shadow-lg shadow-indigo-600/30 transition-all active:scale-[0.98]"
-                >
-                  <span>Request a Demo</span>
-                  <FiArrowRight className="w-4 h-4" />
-                </Link>
-
-                <Link
-                  to="/features"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 backdrop-blur-sm transition-all"
-                >
-                  <span>Explore Features</span>
-                </Link>
+      {/* 3. Welcome to Our School */}
+      <section className="py-16 lg:py-20 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            {/* Images */}
+            <div className="relative">
+              <div className="relative rounded-sm overflow-hidden aspect-[4/3]">
+                <img src="https://images.unsplash.com/photo-1588072432836-e10032774350?w=800&h=600&fit=crop" alt="Students learning" className="w-full h-full object-cover" />
               </div>
-
-              <div className="pt-4 grid grid-cols-3 gap-4 border-t border-white/10 max-w-lg text-xs">
-                <div>
-                  <span className="block font-bold text-white text-sm">7 Portals</span>
-                  <span className="text-slate-400">Role-Based Access</span>
-                </div>
-                <div>
-                  <span className="block font-bold text-white text-sm">Unified Core</span>
-                  <span className="text-slate-400">Academics & Finance</span>
-                </div>
-                <div>
-                  <span className="block font-bold text-white text-sm">Responsive</span>
-                  <span className="text-slate-400">Desktop & Mobile</span>
-                </div>
+              <div className="absolute -bottom-6 -right-6 w-48 h-36 rounded-sm overflow-hidden border-4 border-white shadow-xl hidden lg:block">
+                <img src="https://images.unsplash.com/photo-1529390079861-591de354faf5?w=400&h=280&fit=crop" alt="Classroom activity" className="w-full h-full object-cover" />
               </div>
             </div>
-
-            {/* Hero Dashboard Preview */}
-            <div className="lg:col-span-6">
-              <HeroDashboardMockup />
+            {/* Text */}
+            <div className="lg:pl-8">
+              <SectionLabel>Welcome to {schoolConfig.name.split(' ')[0]}</SectionLabel>
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#0B1739] leading-tight mb-4" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                A Place to Learn,<br />Grow and Belong
+              </h2>
+              <p className="text-slate-600 leading-relaxed mb-5">
+                {schoolConfig.name} is committed to providing a well-rounded education that nurtures curiosity, builds character, and empowers students to succeed in a rapidly changing world.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 mb-6 text-sm">
+                {['Academic Excellence', 'Safe & Inclusive Environment', 'Holistic Development', 'Values & Leadership'].map((t) => (
+                  <div key={t} className="flex items-center gap-2 text-slate-700">
+                    <FiCheckCircle className="w-4 h-4 text-[#C8A45D] shrink-0" /> {t}
+                  </div>
+                ))}
+              </div>
+              <OutlineBtn to="/about">Discover More</OutlineBtn>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Platform Overview */}
-      <section className="py-16 lg:py-20 bg-white dark:bg-[#070D19] border-b border-slate-100 dark:border-slate-800/60">
+      {/* 4. Principal's Message */}
+      <section className="py-14 bg-[#0B1739] text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-5">
-              <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                Platform Overview
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-                One Organized System for Every School Department
-              </h2>
+            {/* Portrait */}
+            <div className="lg:col-span-3">
+              <div className="w-36 h-36 lg:w-44 lg:h-44 mx-auto rounded-sm overflow-hidden border-4 border-[#C8A45D] shadow-lg">
+                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop&face" alt="Principal" className="w-full h-full object-cover" />
+              </div>
             </div>
-            <div className="lg:col-span-7 space-y-3 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-              <p>
-                EduManage replaces disconnected spreadsheets and manual registers with a unified digital workspace. From student admissions and faculty coordination to attendance, timetables, examinations, and fee vouchers, every core workflow lives in one place.
-              </p>
-              <p>
-                Dedicated portals ensure administrators, teachers, students, parents, academic coordinators, and examination controllers see only the tools and records relevant to their responsibilities.
-              </p>
+            {/* Quote */}
+            <div className="lg:col-span-6">
+              <SectionLabel>Principal's Message</SectionLabel>
+              <blockquote className="text-xl sm:text-2xl font-semibold text-white leading-relaxed italic mb-4" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                {schoolConfig.principal.quote}
+              </blockquote>
+              <div className="mt-4">
+                <p className="font-bold text-[#C8A45D]">{schoolConfig.principal.name}</p>
+                <p className="text-slate-300 text-sm">{schoolConfig.principal.title}</p>
+              </div>
+            </div>
+            {/* Vision */}
+            <div className="lg:col-span-3 border-l border-white/20 pl-8">
+              <div className="w-10 h-10 rounded-full bg-[#C8A45D]/20 border border-[#C8A45D]/40 flex items-center justify-center mb-3">
+                <FiAward className="w-5 h-5 text-[#C8A45D]" />
+              </div>
+              <h4 className="font-bold text-[#C8A45D] mb-2 text-sm uppercase tracking-widest">Our Vision</h4>
+              <p className="text-slate-300 text-sm leading-relaxed">{schoolConfig.principal.vision}</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Powerful Features Section (Asymmetric Bento Layout) */}
-      <section className="py-20 bg-slate-50 dark:bg-[#0B1120]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                Implemented Capabilities
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-                Built Around Real School Workflows
+      {/* 5. Academic Programs */}
+      <section className="py-16 lg:py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-10">
+            <div>
+              <SectionLabel>Our Academic Programs</SectionLabel>
+              <h2 className="text-3xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Comprehensive Education<br />for Every Stage
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2">
-                Every module below is actively implemented in EduManage to support day-to-day school operations.
-              </p>
             </div>
-            <Link
-              to="/features"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
-            >
-              <span>View all modules</span>
-              <FiArrowRight className="w-4 h-4" />
+            <Link to="/academics" className="text-sm font-bold text-[#C8A45D] flex items-center gap-1 hover:underline hidden sm:flex">
+              View All Programs <FiArrowRight className="w-4 h-4" />
             </Link>
           </div>
-
-          {/* Bento Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-5">
-            {/* Wide Feature 1 */}
-            <div className="md:col-span-3 p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-              <div>
-                <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
-                  <FiUsers className="w-5 h-5" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            {schoolConfig.programs.map((p) => (
+              <Link key={p.id} to="/academics" className="group flex flex-col rounded-sm overflow-hidden border border-gray-100 hover:shadow-lg hover:border-[#C8A45D] transition-all duration-300">
+                <div className="relative aspect-[4/3] overflow-hidden">
+                  <img src={p.image} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Student & Faculty Directories
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-                  Maintain structured student enrollment profiles, guardian contacts, roll numbers, and faculty qualifications with quick search, filtering, and profile views.
-                </p>
-              </div>
-              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                  Student Management
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                  Teacher Management
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                  Class & Section Cohorts
-                </span>
-              </div>
-            </div>
-
-            {/* Wide Feature 2 */}
-            <div className="md:col-span-3 p-6 sm:p-7 rounded-2xl bg-gradient-to-br from-[#0F172A] to-[#1E3A8A] text-white border border-blue-900/50 shadow-md flex flex-col justify-between">
-              <div>
-                <div className="w-11 h-11 rounded-xl bg-white/10 text-blue-200 flex items-center justify-center mb-4">
-                  <FiAward className="w-5 h-5" />
+                <div className="p-3 flex-1">
+                  <h3 className="font-bold text-[#0B1739] text-sm">{p.title}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{p.desc}</p>
+                  <p className="text-xs font-semibold text-[#C8A45D] mt-1">{p.grades}</p>
                 </div>
-                <h3 className="text-lg font-bold text-white">
-                  Examinations, Date Sheets & Grading
-                </h3>
-                <p className="text-sm text-blue-100/90 mt-2 leading-relaxed">
-                  Schedule midterm and final examinations, configure passing criteria, publish date sheets, and record verified results visible across Teacher, Student, and Parent portals.
-                </p>
-              </div>
-              <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-md bg-white/10 text-blue-100 font-medium">
-                  Exam Registry
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-white/10 text-blue-100 font-medium">
-                  Results & Grading
-                </span>
-                <span className="px-2.5 py-1 rounded-md bg-white/10 text-blue-100 font-medium">
-                  Date Sheets
-                </span>
-              </div>
-            </div>
-
-            {/* Compact Features Row */}
-            <div className="md:col-span-2 p-6 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200/80 dark:border-slate-800 shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3.5">
-                <FiCheckCircle className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Attendance & Timetables
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                Daily attendance tracking by class and date paired with structured weekly lecture schedules.
-              </p>
-            </div>
-
-            <div className="md:col-span-2 p-6 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200/80 dark:border-slate-800 shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3.5">
-                <FiDollarSign className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Fee & Voucher Management
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                Create fee records, monitor payment statuses, and generate printable PDF fee vouchers.
-              </p>
-            </div>
-
-            <div className="md:col-span-2 p-6 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200/80 dark:border-slate-800 shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-3.5">
-                <FiBell className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Notices, Library & Transport
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                Publish campus notices, organize library book inventories, and manage transit fleet routes.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Interactive Dashboard Showcase */}
-      <section className="py-20 bg-white dark:bg-[#070D19]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="text-center max-w-2xl mx-auto">
-            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-              Interactive Interface Preview
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-              Explore Every Portal and Module
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2">
-              Switch between interfaces using demonstration data to see how EduManage organizes workflows across your school.
-            </p>
-          </div>
-
-          <InteractiveDashboardShowcase />
-        </div>
-      </section>
-
-      {/* 5. Solutions by User Role */}
-      <section className="py-20 bg-slate-50 dark:bg-[#0B1120] border-t border-slate-200/70 dark:border-slate-800/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                Solutions by User Role
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-                Tailored Portals for Your Entire School Community
-              </h2>
-            </div>
-            <Link
-              to="/solutions"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
-            >
-              <span>Explore all 7 roles</span>
-              <FiArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {ROLE_SOLUTIONS.map((item) => (
-              <div
-                key={item.role}
-                className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200/80 dark:border-slate-800 shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    {item.role}
-                  </h3>
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/50">
-                    {item.badge}
+                <div className="px-3 pb-3">
+                  <span className="text-xs font-bold text-[#C8A45D] flex items-center gap-1 group-hover:gap-2 transition-all">
+                    Explore <FiArrowRight className="w-3 h-3" />
                   </span>
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
-                  {item.summary}
-                </p>
-                <ul className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                  {item.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2">
-                      <FiCheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Why Choose Our School */}
+      <section className="py-16 lg:py-20 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <SectionLabel>Why Choose Us</SectionLabel>
+            <h2 className="text-3xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+              A School That Cares About<br />Every Student
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {schoolConfig.whyChooseUs.map((w) => (
+              <div key={w.title} className="bg-white p-6 rounded-sm border border-gray-100 hover:shadow-md hover:border-[#C8A45D] transition-all group">
+                <div className="text-3xl mb-3">{w.icon}</div>
+                <h3 className="font-bold text-[#0B1739] mb-2">{w.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{w.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 6. Why Choose Our Platform */}
-      <section className="py-20 bg-white dark:bg-[#070D19]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center max-w-2xl mx-auto">
-            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-              Why Choose EduManage
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-              Designed for Clarity, Control, and Daily Reliability
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {WHY_CHOOSE_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="p-5 rounded-2xl bg-slate-50/70 dark:bg-[#0D1629] border border-slate-200/80 dark:border-slate-800"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-indigo-600/10 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
-                    <Icon className="w-4 h-4" />
+      {/* 7. Facilities + Campus Life Side-by-Side */}
+      <section className="py-16 lg:py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+            {/* Facilities */}
+            <div>
+              <SectionLabel>Our World-Class Facilities</SectionLabel>
+              <h2 className="text-2xl font-bold text-[#0B1739] mb-2" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                A Modern Campus Equipped for Excellence
+              </h2>
+              <p className="text-sm text-slate-600 mb-5">A modern campus with exceptional learning and co-curricular resources.</p>
+              <div className="grid grid-cols-2 gap-3 mb-5">
+                {schoolConfig.facilities.slice(0, 4).map((f) => (
+                  <div key={f.id} className="relative rounded-sm overflow-hidden aspect-video group">
+                    <img src={f.image} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-[#0B1739]/50 group-hover:bg-[#0B1739]/30 transition-colors" />
+                    <span className="absolute bottom-2 left-2 text-white text-xs font-bold">{f.title}</span>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+              <OutlineBtn to="/facilities">Explore Facilities</OutlineBtn>
+            </div>
+            {/* Campus Life */}
+            <div>
+              <SectionLabel>Campus Life</SectionLabel>
+              <h2 className="text-2xl font-bold text-[#0B1739] mb-2" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                More Than Academics
+              </h2>
+              <p className="text-sm text-slate-600 mb-5">A vibrant school experience beyond the classroom.</p>
+              <div className="grid grid-cols-3 gap-3 mb-5">
+                {[
+                  { label: 'Sports', img: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=400&h=280&fit=crop' },
+                  { label: 'Arts & Creativity', img: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=400&h=280&fit=crop' },
+                  { label: 'Events & Celebrations', img: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&h=280&fit=crop' },
+                ].map((item) => (
+                  <div key={item.label} className="relative rounded-sm overflow-hidden aspect-video group">
+                    <img src={item.img} alt={item.label} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-[#0B1739]/40" />
+                    <span className="absolute bottom-2 left-2 text-white text-xs font-bold">{item.label}</span>
+                  </div>
+                ))}
+              </div>
+              <GoldBtn to="/campus-life">Discover Campus Life</GoldBtn>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 7. How It Works */}
-      <section className="py-20 bg-slate-50 dark:bg-[#0B1120] border-t border-slate-200/70 dark:border-slate-800/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center max-w-2xl mx-auto">
-            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-              Onboarding Process
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
-              How It Works
-            </h2>
+      {/* 8. Faculty */}
+      <section className="py-16 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-8">
+            <div>
+              <SectionLabel>Our Faculty</SectionLabel>
+              <h2 className="text-3xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Experienced & Dedicated Educators
+              </h2>
+            </div>
+            <Link to="/faculty" className="text-sm font-bold text-[#C8A45D] flex items-center gap-1 hover:underline hidden sm:flex">
+              View All <FiArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {ONBOARDING_STEPS.map((s) => (
-              <div
-                key={s.step}
-                className="relative p-6 rounded-2xl bg-white dark:bg-[#111C33] border border-slate-200 dark:border-slate-800 shadow-sm"
-              >
-                <span className="inline-block text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 mb-4">
-                  STEP {s.step}
-                </span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {s.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-                  {s.desc}
-                </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+            {schoolConfig.faculty.map((f) => (
+              <div key={f.id} className="bg-white rounded-sm border border-gray-100 p-5 text-center hover:shadow-md hover:border-[#C8A45D] transition-all">
+                <div className="w-20 h-20 rounded-full overflow-hidden mx-auto mb-3 border-2 border-[#C8A45D]/30">
+                  <img src={f.image} alt={f.name} className="w-full h-full object-cover" />
+                </div>
+                <h3 className="font-bold text-[#0B1739] text-sm">{f.name}</h3>
+                <p className="text-xs text-[#C8A45D] font-semibold">{f.dept}</p>
+                <p className="text-xs text-slate-500 mt-1">{f.qualification}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 8. Optional Testimonials (Hidden until genuine testimonials are supplied) */}
-      <TestimonialsSection testimonials={[]} />
-
-      {/* 9. FAQ Section */}
-      <section className="py-20 bg-white dark:bg-[#070D19] border-t border-slate-200/70 dark:border-slate-800/60">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="text-center space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-              Common Questions
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Frequently Asked Questions
-            </h2>
+      {/* 9. News & Events */}
+      <section className="py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-8">
+            <div>
+              <SectionLabel>News & Events</SectionLabel>
+              <h2 className="text-3xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Latest Updates from Our School
+              </h2>
+            </div>
+            <Link to="/news" className="text-sm font-bold text-[#C8A45D] flex items-center gap-1 hover:underline hidden sm:flex">
+              View All <FiArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-
-          <FaqAccordion />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {schoolConfig.news.map((n) => (
+              <div key={n.id} className="group rounded-sm overflow-hidden border border-gray-100 hover:shadow-lg transition-all">
+                <div className="relative aspect-video overflow-hidden">
+                  <img src={n.image} alt={n.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#C8A45D] text-white text-xs font-bold rounded-sm">{n.category}</span>
+                </div>
+                <div className="p-4">
+                  <p className="text-xs text-slate-400 mb-1.5">{n.date}</p>
+                  <h3 className="font-bold text-[#0B1739] text-sm mb-2 leading-snug">{n.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed mb-3">{n.desc}</p>
+                  <Link to="/news" className="text-xs font-bold text-[#C8A45D] flex items-center gap-1 hover:underline">
+                    Read More <FiArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 10. Final Call to Action */}
-      <section className="py-20 bg-gradient-to-r from-[#070E1F] via-[#0F2147] to-[#1E3A8A] text-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Ready to Build a Smarter School?
-          </h2>
-          <p className="text-base sm:text-lg text-blue-100/90 max-w-2xl mx-auto">
-            See how EduManage can unify your academic schedules, student records, examinations, and administrative portals.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <Link
-              to="/request-demo"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-[#0F172A] bg-white hover:bg-slate-100 shadow-lg transition-all"
-            >
-              <span>Request a Demo</span>
-              <FiArrowRight className="w-4 h-4" />
+      {/* 10. Gallery Preview */}
+      <section className="py-16 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-6">
+            <div>
+              <SectionLabel>Our Gallery</SectionLabel>
+              <h2 className="text-3xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Life at {schoolConfig.name.split(' ')[0]}
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">Moments that make our school community special.</p>
+            </div>
+            <Link to="/gallery" className="text-sm font-bold text-[#C8A45D] flex items-center gap-1 hover:underline hidden sm:flex">
+              View Gallery <FiArrowRight className="w-4 h-4" />
             </Link>
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/25 transition-all"
-            >
-              <span>Contact Our Team</span>
+          </div>
+          {/* Filter tabs */}
+          <div className="flex flex-wrap gap-2 mb-6">
+            {['All Photos', 'Campus', 'Classrooms', 'Sports', 'School Events'].map((cat) => (
+              <button key={cat} onClick={() => setGalleryFilter(cat)}
+                className={`px-4 py-1.5 text-xs font-bold rounded-full border transition-colors ${galleryFilter === cat ? 'bg-[#0B1739] text-white border-[#0B1739]' : 'border-gray-200 text-slate-600 hover:border-[#C8A45D] hover:text-[#C8A45D]'}`}>
+                {cat}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            {filteredGallery.slice(0, 5).map((img) => (
+              <div key={img.id} className="relative aspect-square rounded-sm overflow-hidden group cursor-pointer">
+                <img src={img.src} alt={img.alt} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy" />
+                <div className="absolute inset-0 bg-[#0B1739]/0 group-hover:bg-[#0B1739]/30 transition-colors flex items-center justify-center">
+                  <span className="text-white text-2xl opacity-0 group-hover:opacity-100 transition-opacity">🔍</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 11. Admissions CTA */}
+      <section className="py-16 bg-[#0B1739] relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10">
+          <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=1600&h=600&fit=crop" alt="" className="w-full h-full object-cover" />
+        </div>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#C8A45D]/20 border border-[#C8A45D]/40 mb-5">
+            <FiBook className="w-6 h-6 text-[#C8A45D]" />
+          </div>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-3" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+            Admissions Are Open!
+          </h2>
+          <p className="text-slate-300 text-base mb-7 max-w-lg mx-auto">
+            Give your child the advantage of a world-class education at {schoolConfig.name}.
+          </p>
+          <Link to="/admissions" className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#C8A45D] text-white font-bold rounded-sm hover:bg-[#b8923d] transition-colors shadow-lg text-sm">
+            Apply for Admission <FiArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 12. School Portal Access */}
+      <section className="py-14 bg-white border-t border-gray-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
+            <div>
+              <SectionLabel>Access Your School Portal</SectionLabel>
+              <h2 className="text-2xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Your Digital School Platform
+              </h2>
+              <p className="text-slate-500 text-sm mt-1">A unified digital platform for administrators, teachers, students, and parents.</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-4">
+              {[
+                { label: 'Admin Portal', icon: '🏫', role: '/login' },
+                { label: 'Teacher Portal', icon: '👩‍🏫', role: '/login' },
+                { label: 'Student Portal', icon: '🎓', role: '/login' },
+                { label: 'Parent Portal', icon: '👨‍👩‍👧', role: '/login' },
+              ].map((p) => (
+                <Link key={p.label} to={p.role}
+                  className="flex flex-col items-center gap-2 px-5 py-4 border border-gray-200 rounded-sm hover:border-[#C8A45D] hover:shadow-md transition-all group min-w-[110px]">
+                  <span className="text-2xl">{p.icon}</span>
+                  <span className="text-xs font-bold text-[#0B1739] text-center">{p.label}</span>
+                </Link>
+              ))}
+            </div>
+            <Link to="/login" className="flex items-center gap-2 px-6 py-3 bg-[#0B1739] text-white text-sm font-bold rounded-sm hover:bg-[#162660] transition-colors shrink-0">
+              <FiLogIn className="w-4 h-4" /> Portal Login
             </Link>
           </div>
         </div>

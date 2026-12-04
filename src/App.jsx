@@ -8,14 +8,20 @@ import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
 import PublicLayout from './layouts/PublicLayout';
 
-// Lazy-loaded Public Website Pages
+// Lazy-loaded Public School Website Pages
 const HomePage = lazy(() => import('./pages/public/HomePage'));
-const FeaturesPage = lazy(() => import('./pages/public/FeaturesPage'));
-const SolutionsPage = lazy(() => import('./pages/public/SolutionsPage'));
 const AboutPage = lazy(() => import('./pages/public/AboutPage'));
+const AcademicsPage = lazy(() => import('./pages/public/AcademicsPage'));
+const AcademicProgramDetailsPage = lazy(() => import('./pages/public/AcademicProgramDetailsPage'));
+const AdmissionsPage = lazy(() => import('./pages/public/AdmissionsPage'));
+const CampusLifePage = lazy(() => import('./pages/public/CampusLifePage'));
+const FacilitiesPage = lazy(() => import('./pages/public/FacilitiesPage'));
+const FacultyPage = lazy(() => import('./pages/public/FacultyPage'));
+const NewsEventsPage = lazy(() => import('./pages/public/NewsEventsPage'));
+const EventDetailsPage = lazy(() => import('./pages/public/EventDetailsPage'));
+const GalleryPage = lazy(() => import('./pages/public/GalleryPage'));
 const FaqPage = lazy(() => import('./pages/public/FaqPage'));
 const ContactPage = lazy(() => import('./pages/public/ContactPage'));
-const DemoRequestPage = lazy(() => import('./pages/public/DemoRequestPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/public/PrivacyPolicyPage'));
 const TermsOfServicePage = lazy(() => import('./pages/public/TermsOfServicePage'));
 const PublicNotFoundPage = lazy(() => import('./pages/public/PublicNotFoundPage'));
@@ -116,15 +122,21 @@ const App = () => {
         }
       >
         <Routes>
-          {/* Public Marketing Website Routes */}
+          {/* Public School Website Routes */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<HomePage />} />
-            <Route path="/features" element={<FeaturesPage />} />
-            <Route path="/solutions" element={<SolutionsPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/academics" element={<AcademicsPage />} />
+            <Route path="/academics/:slug" element={<AcademicProgramDetailsPage />} />
+            <Route path="/admissions" element={<AdmissionsPage />} />
+            <Route path="/campus-life" element={<CampusLifePage />} />
+            <Route path="/facilities" element={<FacilitiesPage />} />
+            <Route path="/faculty" element={<FacultyPage />} />
+            <Route path="/news" element={<NewsEventsPage />} />
+            <Route path="/news/:id" element={<EventDetailsPage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/request-demo" element={<DemoRequestPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms-of-service" element={<TermsOfServicePage />} />
           </Route>

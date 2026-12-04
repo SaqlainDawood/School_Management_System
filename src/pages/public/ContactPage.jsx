@@ -1,240 +1,173 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { FiSend, FiCheckCircle, FiAlertCircle, FiMessageSquare } from 'react-icons/fi';
+import React, { useState } from 'react';
+import { FiPhone, FiMail, FiMapPin, FiClock, FiArrowRight, FiInfo } from 'react-icons/fi';
 import PublicSeo from '../../components/public/PublicSeo';
-import { submitPublicForm } from '../../components/public/PublicFormService';
+import { schoolConfig } from '../../config/schoolConfig';
+
+const SectionLabel = ({ children }) => (
+  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C8A45D] mb-2">{children}</p>
+);
 
 const ContactPage = () => {
-  const loadedAtRef = useRef(0);
-  useEffect(() => {
-    loadedAtRef.current = Date.now();
-  }, []);
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    schoolName: '',
-    subject: '',
-    message: '',
-    website: '', // honeypot
-  });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', subject: '', message: '' });
   const [errors, setErrors] = useState({});
-  const [submitting, setSubmitting] = useState(false);
-  const [submitResult, setSubmitResult] = useState(null);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }));
-    }
-  };
+  const [demoNotice, setDemoNotice] = useState(false);
 
   const validate = () => {
     const next = {};
-    if (!formData.fullName.trim() || formData.fullName.trim().length < 2) {
-      next.fullName = 'Please enter your full name.';
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      next.email = 'Please enter a valid email address.';
-    }
-    if (!formData.subject.trim()) {
-      next.subject = 'Please select or enter a subject.';
-    }
-    if (!formData.message.trim() || formData.message.trim().length < 10) {
-      next.message = 'Please enter a message of at least 10 characters.';
-    }
+    if (!form.fullName.trim()) next.fullName = 'Please enter your full name.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Please enter a valid email address.';
+    if (!form.subject.trim()) next.subject = 'Please select or enter a subject.';
+    if (!form.message.trim() || form.message.trim().length < 10) next.message = 'Please enter a message of at least 10 characters.';
     return next;
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setSubmitResult(null);
-
-    const nextErrors = validate();
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
-
-    setSubmitting(true);
-    const result = await submitPublicForm({
-      formType: 'contact',
-      payload: {
-        fullName: formData.fullName.trim(),
-        email: formData.email.trim(),
-        schoolName: formData.schoolName.trim(),
-        subject: formData.subject.trim(),
-        message: formData.message.trim(),
-      },
-      honeypot: formData.website,
-      loadedAt: loadedAtRef.current,
-    });
-    setSubmitting(false);
-    setSubmitResult(result);
-
-    if (result.success) {
-      setFormData({
-        fullName: '',
-        email: '',
-        schoolName: '',
-        subject: '',
-        message: '',
-        website: '',
-      });
+    const next = validate();
+    setErrors(next);
+    if (Object.keys(next).length === 0) {
+      // Frontend-only phase: no backend call or fake submission success
+      setDemoNotice(true);
+    } else {
+      setDemoNotice(false);
     }
   };
 
   return (
     <>
-      <PublicSeo
-        title="Contact Us"
-        description="Contact the EduManage team for product questions, onboarding inquiries, or institutional support."
-      />
+      <PublicSeo title={`Contact Us — ${schoolConfig.name}`} description={`Contact ${schoolConfig.name} admissions and administration offices.`} />
 
-      <section className="py-14 lg:py-20 bg-slate-50 dark:bg-[#0B1120]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center space-y-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/50">
-              <FiMessageSquare className="w-3.5 h-3.5" />
-              Contact Our Team
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Get in Touch with EduManage
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
-              Have questions about school onboarding, portal access, or module capabilities? Send us a message using the form below.
-            </p>
-          </div>
+      {/* Hero */}
+      <section className="py-20 bg-[#0B1739] text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <SectionLabel>Contact Us</SectionLabel>
+          <h1 className="text-4xl sm:text-5xl font-bold mb-4" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+            Get in Touch With Our School
+          </h1>
+          <p className="text-white/80 max-w-xl text-base">
+            We welcome inquiries from prospective parents, students, and community members. Reach our admissions or main office using the details below.
+          </p>
+        </div>
+      </section>
 
-          <div className="bg-white dark:bg-[#111C33] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8">
-            {submitResult && (
-              <div
-                role="alert"
-                className={`mb-6 p-4 rounded-xl border flex items-start gap-3 text-sm ${
-                  submitResult.success
-                    ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
-                }`}
-              >
-                {submitResult.success ? (
-                  <FiCheckCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                ) : (
-                  <FiAlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                )}
-                <span>{submitResult.success ? submitResult.message : submitResult.error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              {/* Honeypot anti-spam field */}
-              <div className="hidden" aria-hidden="true">
-                <label htmlFor="contact-website">Website</label>
-                <input
-                  id="contact-website"
-                  type="text"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={formData.website}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="contact-fullName" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Full Name *
-                  </label>
-                  <input
-                    id="contact-fullName"
-                    name="fullName"
-                    type="text"
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    placeholder="Your full name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1629] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  {errors.fullName && <p className="text-xs text-rose-500 mt-1">{errors.fullName}</p>}
-                </div>
-
-                <div>
-                  <label htmlFor="contact-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Email Address *
-                  </label>
-                  <input
-                    id="contact-email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="you@school.edu"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1629] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  {errors.email && <p className="text-xs text-rose-500 mt-1">{errors.email}</p>}
+      {/* Main Content */}
+      <section className="py-16 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            {/* Contact Info + Map Placeholder */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="bg-white p-7 rounded-sm border border-gray-100 space-y-5">
+                <h2 className="text-2xl font-bold text-[#0B1739]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                  School Office Information
+                </h2>
+                <div className="space-y-4 text-sm text-slate-600">
+                  {schoolConfig.contact.address && (
+                    <div className="flex items-start gap-3">
+                      <FiMapPin className="w-4 h-4 text-[#C8A45D] mt-1 shrink-0" />
+                      <div>
+                        <p className="font-bold text-[#0B1739]">Campus Address (Configurable)</p>
+                        <p>{schoolConfig.contact.address}</p>
+                      </div>
+                    </div>
+                  )}
+                  {schoolConfig.contact.phone && (
+                    <div className="flex items-start gap-3">
+                      <FiPhone className="w-4 h-4 text-[#C8A45D] mt-1 shrink-0" />
+                      <div>
+                        <p className="font-bold text-[#0B1739]">Telephone</p>
+                        <p>{schoolConfig.contact.phone}</p>
+                      </div>
+                    </div>
+                  )}
+                  {schoolConfig.contact.email && (
+                    <div className="flex items-start gap-3">
+                      <FiMail className="w-4 h-4 text-[#C8A45D] mt-1 shrink-0" />
+                      <div>
+                        <p className="font-bold text-[#0B1739]">General &amp; Admissions Email</p>
+                        <p>{schoolConfig.contact.email}</p>
+                        {schoolConfig.contact.admissionsEmail && <p>{schoolConfig.contact.admissionsEmail}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {schoolConfig.contact.officeHours && (
+                    <div className="flex items-start gap-3">
+                      <FiClock className="w-4 h-4 text-[#C8A45D] mt-1 shrink-0" />
+                      <div>
+                        <p className="font-bold text-[#0B1739]">Office Hours</p>
+                        <p>{schoolConfig.contact.officeHours}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="contact-schoolName" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    School / Organization (Optional)
-                  </label>
-                  <input
-                    id="contact-schoolName"
-                    name="schoolName"
-                    type="text"
-                    value={formData.schoolName}
-                    onChange={handleChange}
-                    placeholder="Institution name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1629] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="contact-subject" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Inquiry Topic *
-                  </label>
-                  <select
-                    id="contact-subject"
-                    name="subject"
-                    value={formData.subject}
-                    onChange={handleChange}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1629] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="">Select a topic...</option>
-                    <option value="School Onboarding">School Onboarding</option>
-                    <option value="Product Capabilities">Product Capabilities</option>
-                    <option value="Technical Support">Technical Support</option>
-                    <option value="General Inquiry">General Inquiry</option>
-                  </select>
-                  {errors.subject && <p className="text-xs text-rose-500 mt-1">{errors.subject}</p>}
+              {/* Map Placeholder */}
+              <div className="bg-white p-6 rounded-sm border border-gray-100">
+                <SectionLabel>Campus Location</SectionLabel>
+                <div className="aspect-[16/10] rounded-sm bg-[#0B1739]/5 border border-dashed border-[#C8A45D]/50 flex flex-col items-center justify-center text-center p-6">
+                  <FiMapPin className="w-8 h-8 text-[#C8A45D] mb-2" />
+                  <p className="text-sm font-bold text-[#0B1739]">Campus Map Placeholder</p>
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                    Interactive campus map will appear here once the school&apos;s verified coordinates are configured.
+                  </p>
                 </div>
               </div>
+            </div>
 
-              <div>
-                <label htmlFor="contact-message" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Message *
-                </label>
-                <textarea
-                  id="contact-message"
-                  name="message"
-                  rows={5}
-                  value={formData.message}
-                  onChange={handleChange}
-                  placeholder="Write your question or message here..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1629] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                {errors.message && <p className="text-xs text-rose-500 mt-1">{errors.message}</p>}
-              </div>
+            {/* Contact Inquiry Form */}
+            <div className="lg:col-span-7 bg-white p-8 rounded-sm border border-gray-100">
+              <SectionLabel>Send a Message</SectionLabel>
+              <h2 className="text-2xl font-bold text-[#0B1739] mb-2" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                Contact Inquiry Form
+              </h2>
+              <p className="text-sm text-slate-500 mb-6">
+                Fill out the form below to test inquiry validation. Online submission will be connected in the backend phase.
+              </p>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#1E3A8A] to-[#4F46E5] hover:opacity-95 disabled:opacity-60 shadow-md transition-all"
-              >
-                <FiSend className="w-4 h-4" />
-                <span>{submitting ? 'Sending...' : 'Send Message'}</span>
-              </button>
-            </form>
+              {demoNotice && (
+                <div className="mb-6 p-4 rounded-sm bg-[#FAF9F6] border border-[#C8A45D] text-xs text-[#0B1739] flex items-start gap-2.5">
+                  <FiInfo className="w-4 h-4 text-[#C8A45D] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Frontend Demonstration Mode</p>
+                    <p className="text-slate-600 mt-0.5">
+                      Your message passed frontend validation. Live form delivery is disabled until backend integration is enabled.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B1739] mb-1">Full Name <span className="text-[#C8A45D]">*</span></label>
+                    <input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} placeholder="Enter your full name" className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-sm focus:outline-none focus:border-[#C8A45D]" />
+                    {errors.fullName && <p className="text-xs text-rose-600 mt-1">{errors.fullName}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B1739] mb-1">Email Address <span className="text-[#C8A45D]">*</span></label>
+                    <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-sm focus:outline-none focus:border-[#C8A45D]" />
+                    {errors.email && <p className="text-xs text-rose-600 mt-1">{errors.email}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B1739] mb-1">Phone Number</label>
+                    <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 (555) 123-4567" className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-sm focus:outline-none focus:border-[#C8A45D]" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B1739] mb-1">Subject <span className="text-[#C8A45D]">*</span></label>
+                    <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Admissions / General Inquiry" className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-sm focus:outline-none focus:border-[#C8A45D]" />
+                    {errors.subject && <p className="text-xs text-rose-600 mt-1">{errors.subject}</p>}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1739] mb-1">Message <span className="text-[#C8A45D]">*</span></label>
+                  <textarea rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Write your message..." className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-sm focus:outline-none focus:border-[#C8A45D] resize-none" />
+                  {errors.message && <p className="text-xs text-rose-600 mt-1">{errors.message}</p>}
+                </div>
+                <button type="submit" className="inline-flex items-center gap-2 px-6 py-3 bg-[#0B1739] text-white text-sm font-bold rounded-sm hover:bg-[#162660] transition-colors">
+                  Validate Inquiry <FiArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       </section>

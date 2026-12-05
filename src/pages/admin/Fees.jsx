@@ -34,7 +34,6 @@ import {
 
 const Fees = () => {
   const [fees, setFees] = useState([]);
-  const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [formLoading, setFormLoading] = useState(false);
@@ -70,17 +69,6 @@ const Fees = () => {
     }
   }, [filters]);
 
-  const fetchStudents = useCallback(async () => {
-    try {
-      const response = await api.get('/api/students', {
-        params: { limit: 100 },
-      });
-      setStudents(response.data.students || []);
-    } catch (err) {
-      console.error('Error fetching students:', err);
-    }
-  }, []);
-
   const fetchClasses = useCallback(async () => {
     try {
       const response = await api.get('/api/classes');
@@ -92,9 +80,8 @@ const Fees = () => {
 
   useEffect(() => {
     fetchFees();
-    fetchStudents();
     fetchClasses();
-  }, [fetchFees, fetchStudents, fetchClasses]);
+  }, [fetchFees, fetchClasses]);
 
   const handleAddFee = () => {
     setShowAddModal(true);
@@ -143,8 +130,20 @@ const Fees = () => {
   const handleSubmit = async (data) => {
     setFormLoading(true);
     try {
-      await api.post('/api/fees', data);
-      toast.success('Fee voucher issued successfully');
+      const { mode, ...payload } = data;
+
+      if (mode === 'bulk') {
+        const response = await api.post('/api/fees/bulk', payload);
+        const { createdCount = 0, skippedCount = 0 } = response.data;
+        toast.success(
+          skippedCount > 0
+            ? `${createdCount} vouchers issued (${skippedCount} students already had this voucher)`
+            : `${createdCount} fee vouchers issued successfully`
+        );
+      } else {
+        await api.post('/api/fees', payload);
+        toast.success('Fee voucher issued successfully');
+      }
       setShowAddModal(false);
       fetchFees();
     } catch (err) {
@@ -638,7 +637,6 @@ const Fees = () => {
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         onSubmit={handleSubmit}
-        students={students}
         classes={classes}
         loading={formLoading}
       />

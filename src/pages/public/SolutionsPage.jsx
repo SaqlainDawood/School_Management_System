@@ -12,6 +12,7 @@ import {
   FiArrowRight,
 } from 'react-icons/fi';
 import PublicSeo from '../../components/public/PublicSeo';
+import { PORTAL_LOGIN_URL } from '../../config/schoolConfig';
 
 const ROLES = [
   {
@@ -177,12 +178,14 @@ const SolutionsPage = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Link
-                to="/login"
+              <a
+                href={PORTAL_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-[#0F172A] hover:bg-slate-100 transition-colors"
               >
                 Portal Login
-              </Link>
+              </a>
               <Link
                 to="/request-demo"
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"

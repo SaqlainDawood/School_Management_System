@@ -2,7 +2,11 @@
 // EduManage School Website — Centralized Frontend Configuration
 // Edit this file to customize for any school without code changes.
 // ============================================================
+export const PORTAL_LOGIN_URL =
+  'https://schoolmanagementsystem-git-stud-7a353d-saqlain-dawoods-projects.vercel.app/login';
+
 export const schoolConfig = {
+  portalUrl: PORTAL_LOGIN_URL,
   name: 'EduManage International School',
   tagline: 'A Place to Learn, Grow and Belong',
   motto: 'Inspiring Minds. Shaping Futures.',

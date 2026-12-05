@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { FiArrowRight, FiCheckCircle, FiVolume2, FiCalendar, FiBook, FiAward, FiLogIn } from 'react-icons/fi';
 import HeroCarousel from '../../components/public/HeroCarousel';
 import PublicSeo from '../../components/public/PublicSeo';
-import { schoolConfig } from '../../config/schoolConfig';
+import { schoolConfig, PORTAL_LOGIN_URL } from '../../config/schoolConfig';
 
 /* ─── Section Label ─── */
 const SectionLabel = ({ children }) => (
@@ -48,7 +48,7 @@ const HomePage = () => {
               </div>
               <span className="text-xs font-bold text-[#0B1739] uppercase tracking-wider">Latest Announcements</span>
             </div>
-            <div className="flex flex-wrap gap-x-10 gap-y-2 flex-1">
+            <div className="flex flex-wrap gap-x-10 gap-y-2 flex-1 min-w-0">
               {schoolConfig.announcements.map((a) => (
                 <div key={a.id} className="flex items-start gap-2 text-sm">
                   <FiCalendar className="w-3.5 h-3.5 text-[#C8A45D] mt-0.5 shrink-0" />
@@ -374,21 +374,31 @@ const HomePage = () => {
             </div>
             <div className="flex flex-wrap justify-center gap-4">
               {[
-                { label: 'Admin Portal', icon: '🏫', role: '/login' },
-                { label: 'Teacher Portal', icon: '👩‍🏫', role: '/login' },
-                { label: 'Student Portal', icon: '🎓', role: '/login' },
-                { label: 'Parent Portal', icon: '👨‍👩‍👧', role: '/login' },
+                { label: 'Admin Portal', icon: '🏫', role: PORTAL_LOGIN_URL },
+                { label: 'Teacher Portal', icon: '👩‍🏫', role: PORTAL_LOGIN_URL },
+                { label: 'Student Portal', icon: '🎓', role: PORTAL_LOGIN_URL },
+                { label: 'Parent Portal', icon: '👨‍👩‍👧', role: PORTAL_LOGIN_URL },
               ].map((p) => (
-                <Link key={p.label} to={p.role}
-                  className="flex flex-col items-center gap-2 px-5 py-4 border border-gray-200 rounded-sm hover:border-[#C8A45D] hover:shadow-md transition-all group min-w-[110px]">
+                <a
+                  key={p.label}
+                  href={p.role}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex flex-col items-center gap-2 px-5 py-4 border border-gray-200 rounded-sm hover:border-[#C8A45D] hover:shadow-md transition-all group min-w-[110px]"
+                >
                   <span className="text-2xl">{p.icon}</span>
                   <span className="text-xs font-bold text-[#0B1739] text-center">{p.label}</span>
-                </Link>
+                </a>
               ))}
             </div>
-            <Link to="/login" className="flex items-center gap-2 px-6 py-3 bg-[#0B1739] text-white text-sm font-bold rounded-sm hover:bg-[#162660] transition-colors shrink-0">
+            <a
+              href={PORTAL_LOGIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-6 py-3 bg-[#0B1739] text-white text-sm font-bold rounded-sm hover:bg-[#162660] transition-colors shrink-0"
+            >
               <FiLogIn className="w-4 h-4" /> Portal Login
-            </Link>
+            </a>
           </div>
         </div>
       </section>

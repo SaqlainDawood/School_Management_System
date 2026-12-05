@@ -13,25 +13,10 @@ import {
   FiChevronDown,
   FiArrowRight,
   FiLogIn,
-  FiGrid,
 } from 'react-icons/fi';
-import { useAuth } from '../context/AuthContext';
-import { schoolConfig } from '../config/schoolConfig';
+import { schoolConfig, PORTAL_LOGIN_URL } from '../config/schoolConfig';
 
 const CURRENT_YEAR = new Date().getFullYear();
-
-const getDashboardPath = (role) => {
-  const map = {
-    superadmin: '/superadmin/dashboard',
-    admin: '/admin/dashboard',
-    teacher: '/teacher/dashboard',
-    student: '/student/dashboard',
-    parent: '/parent/dashboard',
-    coordinator: '/coordinator/dashboard',
-    examination: '/examination/dashboard',
-  };
-  return map[role] || '/login';
-};
 
 const NAV = [
   { label: 'Home', to: '/', end: true },
@@ -118,8 +103,6 @@ const PublicLayout = () => {
   const setMobileOpen = (open) => setMobileOpenPath(open ? location.pathname : null);
   const [openMobileMenu, setOpenMobileMenu] = useState(null);
   const [scrolled, setScrolled] = useState(false);
-  const { user } = useAuth();
-  const portalHref = user ? getDashboardPath(user.role) : '/login';
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -135,7 +118,7 @@ const PublicLayout = () => {
 
   return (
     <div
-      className="min-h-screen flex flex-col bg-white text-[#0B1739] antialiased overflow-x-clip"
+      className="min-h-screen w-full max-w-[100vw] flex flex-col bg-white text-[#0B1739] antialiased overflow-x-clip"
       style={{ fontFamily: "'Plus Jakarta Sans', Inter, sans-serif" }}
     >
       {/* Top Info Bar */}
@@ -179,13 +162,15 @@ const PublicLayout = () => {
               );
             })}
             <div className="w-px h-4 bg-white/20 mx-1" />
-            <Link
-              to={portalHref}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-white/10 hover:bg-[#C8A45D] transition-colors font-semibold"
+            <a
+              href={PORTAL_LOGIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded bg-white/10 hover:bg-[#C8A45D] transition-colors font-semibold whitespace-nowrap"
             >
-              {user ? <FiGrid className="w-3 h-3" /> : <FiLogIn className="w-3 h-3" />}
-              {user ? 'Portal Dashboard' : 'Portal Login'}
-            </Link>
+              <FiLogIn className="w-3 h-3" />
+              Portal Login
+            </a>
           </div>
         </div>
       </div>
@@ -229,14 +214,14 @@ const PublicLayout = () => {
             </Link>
 
             {/* Desktop Nav */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0" aria-label="Main Navigation">
+            <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-2 shrink-0" aria-label="Main Navigation">
               {NAV.map((item) =>
                 item.children ? (
                   <div key={item.label} className="relative group">
                     <NavLink
                       to={item.to}
                       className={({ isActive }) =>
-                        `flex items-center gap-1 px-2 xl:px-2.5 py-5 text-[12.5px] xl:text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                        `flex items-center gap-1 px-2 2xl:px-2.5 py-5 text-[12.5px] 2xl:text-[13px] font-semibold transition-colors whitespace-nowrap ${
                           isActive ? 'text-[#C8A45D]' : 'text-[#0B1739] hover:text-[#C8A45D]'
                         }`
                       }
@@ -251,7 +236,7 @@ const PublicLayout = () => {
                     to={item.to}
                     end={item.end}
                     className={({ isActive }) =>
-                      `px-2 xl:px-2.5 py-5 text-[12.5px] xl:text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                      `px-2 2xl:px-2.5 py-5 text-[12.5px] 2xl:text-[13px] font-semibold transition-colors whitespace-nowrap ${
                         isActive
                           ? 'text-[#C8A45D] border-b-2 border-[#C8A45D]'
                           : 'text-[#0B1739] hover:text-[#C8A45D]'
@@ -265,27 +250,29 @@ const PublicLayout = () => {
             </nav>
 
             {/* CTA Buttons */}
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              <Link
-                to={portalHref}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold border border-[#0B1739] text-[#0B1739] hover:bg-[#0B1739] hover:text-white rounded-sm transition-colors whitespace-nowrap"
+            <div className="hidden xl:flex items-center gap-2 2xl:gap-2.5 ml-1 2xl:ml-2 shrink-0">
+              <a
+                href={PORTAL_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 2xl:px-3.5 py-2 text-xs font-bold border border-[#0B1739] text-[#0B1739] hover:bg-[#0B1739] hover:text-white rounded-sm transition-colors whitespace-nowrap"
               >
-                {user ? <FiGrid className="w-3.5 h-3.5" /> : <FiLogIn className="w-3.5 h-3.5" />}
-                {user ? 'Dashboard' : 'Portal Login'}
-              </Link>
+                <FiLogIn className="w-3.5 h-3.5" />
+                Portal Login
+              </a>
               <Link
                 to="/admissions"
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#C8A45D] text-white hover:bg-[#b8923d] rounded-sm transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 2xl:px-4 py-2 text-xs font-bold bg-[#C8A45D] text-white hover:bg-[#b8923d] rounded-sm transition-colors whitespace-nowrap"
               >
                 Apply for Admission <FiArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
-            {/* Mobile Hamburger */}
+            {/* Mobile & Compact Laptop Hamburger */}
             <button
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 text-[#0B1739]"
+              className="xl:hidden p-2 text-[#0B1739]"
               aria-label="Toggle menu"
               aria-expanded={mobileOpen}
             >
@@ -296,7 +283,7 @@ const PublicLayout = () => {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-gray-100 bg-white shadow-xl max-h-[82vh] overflow-y-auto">
+          <div className="xl:hidden border-t border-gray-100 bg-white shadow-xl max-h-[82vh] overflow-y-auto">
             <div className="px-4 py-3 space-y-1">
               {NAV.map((item) => (
                 <div key={item.label}>
@@ -348,12 +335,14 @@ const PublicLayout = () => {
                 </div>
               ))}
               <div className="pt-3 border-t border-gray-100 flex flex-col gap-2.5">
-                <Link
-                  to={portalHref}
+                <a
+                  href={PORTAL_LOGIN_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-center px-4 py-2.5 text-sm font-bold border border-[#0B1739] text-[#0B1739] rounded-sm"
                 >
-                  {user ? 'Open Dashboard' : 'Portal Login'}
-                </Link>
+                  Portal Login
+                </a>
                 <Link
                   to="/admissions"
                   className="text-center px-4 py-2.5 text-sm font-bold bg-[#C8A45D] text-white rounded-sm"
@@ -367,7 +356,7 @@ const PublicLayout = () => {
       </header>
 
       {/* Page Content */}
-      <main className="flex-1">
+      <main className="flex-1 w-full min-w-0 overflow-x-clip">
         <Outlet />
       </main>
 
@@ -464,12 +453,14 @@ const PublicLayout = () => {
                   </li>
                 ))}
                 <li>
-                  <Link
-                    to={portalHref}
+                  <a
+                    href={PORTAL_LOGIN_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="text-slate-300 hover:text-[#C8A45D] transition-colors flex items-center gap-1.5"
                   >
                     <span className="text-[#C8A45D]">›</span> Portal Login
-                  </Link>
+                  </a>
                 </li>
               </ul>
             </div>

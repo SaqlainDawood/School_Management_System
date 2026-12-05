@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { FiUserPlus, FiEdit2, FiTrash2, FiEye, FiUsers, FiFilter } from 'react-icons/fi';
+import React, { useState, useEffect, useMemo } from 'react';
+import { FiUserPlus, FiEdit2, FiTrash2, FiEye, FiUsers, FiLayers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
 import Button from '../../components/forms/Button';
@@ -21,7 +21,7 @@ const Students = () => {
   const [loading, setLoading] = useState(true);
   const [formLoading, setFormLoading] = useState(false);
   const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ status: '', gender: '' });
+  const [filters, setFilters] = useState({ class: '', status: '', gender: '' });
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 10,
@@ -198,6 +198,24 @@ const Students = () => {
     }
   };
 
+  const groupedStudents = useMemo(() => {
+    const groups = new Map();
+    students.forEach((student) => {
+      const cls = student.class;
+      const id = cls?._id ? String(cls._id) : 'unassigned';
+      const name = cls?.name || 'Unassigned Class';
+      if (!groups.has(id)) {
+        groups.set(id, { id, name, items: [] });
+      }
+      groups.get(id).items.push(student);
+    });
+    return Array.from(groups.values()).sort((a, b) => {
+      if (a.id === 'unassigned') return 1;
+      if (b.id === 'unassigned') return -1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
+  }, [students]);
+
   const mapStatusVariant = (status) => {
     switch (status) {
       case 'active': return 'success';
@@ -235,7 +253,22 @@ const Students = () => {
                 placeholder="Search by student name, roll number, or email..."
               />
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                name="class"
+                value={filters.class}
+                onChange={(e) => handleFilterChange('class', e.target.value)}
+                aria-label="Filter by class"
+                className="select-field text-xs py-2 w-44"
+              >
+                <option value="">All Classes (Grouped)</option>
+                {classes.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
               <select
                 name="status"
                 value={filters.status}
@@ -263,6 +296,19 @@ const Students = () => {
                   </option>
                 ))}
               </select>
+
+              {(filters.class || filters.status || filters.gender) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters({ class: '', status: '', gender: '' });
+                    setPagination({ ...pagination, page: 1 });
+                  }}
+                  className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -283,94 +329,114 @@ const Students = () => {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  <th className="px-5 py-3">Student Name</th>
-                  <th className="px-4 py-3">ID / Roll No.</th>
-                  <th className="px-4 py-3">Class & Section</th>
-                  <th className="px-4 py-3">Guardian</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
-                {students.map((student) => {
-                  const initial = student.user?.name?.charAt(0) || 'S';
-                  return (
-                    <tr
-                      key={student._id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
-                            {initial}
-                          </div>
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-white">
-                              {student.user?.name}
-                            </p>
-                            <p className="text-[11px] text-slate-400">
-                              {student.user?.email}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                        <div className="font-mono">{student.studentId || '—'}</div>
-                        <div className="text-[11px] text-slate-400">Roll: {student.rollNumber || '—'}</div>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                        <span className="font-medium">{student.class?.name || 'Unassigned'}</span>
-                        {student.section && (
-                          <span className="text-[11px] text-slate-400 block">Sec {student.section}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                        <div>{student.fatherName || '—'}</div>
-                        <div className="text-[11px] text-slate-400">{student.fatherPhone || ''}</div>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <StatusBadge
-                          status={student.status}
-                          variant={mapStatusVariant(student.status)}
-                          dot
-                        >
-                          {getStatusLabel(student.status)}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => setViewingStudent(student)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
-                            title="View Student Details"
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {groupedStudents.map((group) => (
+              <div key={group.id}>
+                {!filters.class && (
+                  <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FiLayers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                        {group.name}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
+                        {group.items.length} {group.items.length === 1 ? 'student' : 'students'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="px-5 py-3">Student Name</th>
+                        <th className="px-4 py-3">ID / Roll No.</th>
+                        <th className="px-4 py-3">Class & Section</th>
+                        <th className="px-4 py-3">Guardian</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-5 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                      {group.items.map((student) => {
+                        const initial = student.user?.name?.charAt(0) || 'S';
+                        return (
+                          <tr
+                            key={student._id}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                           >
-                            <FiEye className="text-sm" />
-                          </button>
-                          <button
-                            onClick={() => handleEditStudent(student)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Edit Student"
-                          >
-                            <FiEdit2 className="text-sm" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteTargetId(student._id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Delete Student"
-                          >
-                            <FiTrash2 className="text-sm" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
+                                  {initial}
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-slate-900 dark:text-white">
+                                    {student.user?.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-400">
+                                    {student.user?.email}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                              <div className="font-mono">{student.studentId || '—'}</div>
+                              <div className="text-[11px] text-slate-400">Roll: {student.rollNumber || '—'}</div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                              <span className="font-medium">{student.class?.name || 'Unassigned'}</span>
+                              {student.section && (
+                                <span className="text-[11px] text-slate-400 block">Sec {student.section}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                              <div>{student.fatherName || '—'}</div>
+                              <div className="text-[11px] text-slate-400">{student.fatherPhone || ''}</div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <StatusBadge
+                                status={student.status}
+                                variant={mapStatusVariant(student.status)}
+                                dot
+                              >
+                                {getStatusLabel(student.status)}
+                              </StatusBadge>
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => setViewingStudent(student)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="View Student Details"
+                                >
+                                  <FiEye className="text-sm" />
+                                </button>
+                                <button
+                                  onClick={() => handleEditStudent(student)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="Edit Student"
+                                >
+                                  <FiEdit2 className="text-sm" />
+                                </button>
+                                <button
+                                  onClick={() => setDeleteTargetId(student._id)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="Delete Student"
+                                >
+                                  <FiTrash2 className="text-sm" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

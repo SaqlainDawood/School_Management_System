@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   FiPlus,
   FiEdit2,
@@ -11,6 +11,8 @@ import {
   FiLayers,
   FiCheckCircle,
   FiFilter,
+  FiGrid,
+  FiList,
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
@@ -33,6 +35,9 @@ const Timetable = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingTimetable, setEditingTimetable] = useState(null);
   const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedDayFilter, setSelectedDayFilter] = useState('');
+  const [viewMode, setViewMode] = useState('weekly');
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -66,18 +71,7 @@ const Timetable = () => {
     { number: 8, start: '14:15', end: '15:00' },
   ];
 
-  useEffect(() => {
-    fetchTimetables();
-    fetchClasses();
-    fetchTeachers();
-    fetchSubjects();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClass) fetchTimetables();
-  }, [selectedClass]);
-
-  const fetchTimetables = async () => {
+  const fetchTimetables = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
@@ -90,34 +84,44 @@ const Timetable = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedClass]);
 
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     try {
       const response = await api.get('/api/classes');
       setClasses(response.data.classes || []);
     } catch (err) {
       console.error('Error fetching classes:', err);
     }
-  };
+  }, []);
 
-  const fetchTeachers = async () => {
+  const fetchTeachers = useCallback(async () => {
     try {
       const response = await api.get('/api/teachers');
       setTeachers(response.data.teachers || []);
     } catch (err) {
       console.error('Error fetching teachers:', err);
     }
-  };
+  }, []);
 
-  const fetchSubjects = async () => {
+  const fetchSubjects = useCallback(async () => {
     try {
       const response = await api.get('/api/subjects');
       setSubjects(response.data.subjects || []);
     } catch (err) {
       console.error('Error fetching subjects:', err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchClasses();
+    fetchTeachers();
+    fetchSubjects();
+  }, [fetchClasses, fetchTeachers, fetchSubjects]);
+
+  useEffect(() => {
+    fetchTimetables();
+  }, [fetchTimetables]);
 
   const getSubjectName = (subjectId) => {
     if (!subjectId) return 'Unassigned';
@@ -309,11 +313,69 @@ const Timetable = () => {
   const getDayLabel = (day) =>
     day ? day.charAt(0).toUpperCase() + day.slice(1) : '';
 
+  const sectionOptions = useMemo(() => {
+    const set = new Set();
+    timetables.forEach((t) => {
+      if (t.section) set.add(t.section);
+    });
+    return Array.from(set).sort();
+  }, [timetables]);
+
+  const filteredTimetables = useMemo(() => {
+    return timetables.filter((t) => {
+      if (selectedSection && (t.section || '') !== selectedSection) return false;
+      if (selectedDayFilter && (t.day || '').toLowerCase() !== selectedDayFilter) return false;
+      return true;
+    });
+  }, [timetables, selectedSection, selectedDayFilter]);
+
+  const weekDays = useMemo(() => {
+    const base = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const hasSunday = filteredTimetables.some((t) => (t.day || '').toLowerCase() === 'sunday');
+    return hasSunday ? [...base, 'sunday'] : base;
+  }, [filteredTimetables]);
+
+  // Group timetables by Class + Section for clean Weekly Matrix view
+  const weeklyCohorts = useMemo(() => {
+    const cohorts = new Map();
+    filteredTimetables.forEach((tt) => {
+      const classId = tt.class?._id || tt.class || 'unknown';
+      const className =
+        tt.class?.name ||
+        classes.find((c) => c._id === classId)?.name ||
+        'Class';
+      const section = tt.section || '';
+      const key = `${classId}__${section}`;
+      if (!cohorts.has(key)) {
+        cohorts.set(key, {
+          key,
+          className,
+          section,
+          byDay: {},
+          periodNumbers: new Set(),
+        });
+      }
+      const entry = cohorts.get(key);
+      const dayKey = (tt.day || '').toLowerCase();
+      entry.byDay[dayKey] = tt;
+      (tt.periods || []).forEach((p) => {
+        if (p.periodNumber != null) entry.periodNumbers.add(Number(p.periodNumber));
+      });
+    });
+
+    return Array.from(cohorts.values())
+      .map((c) => ({
+        ...c,
+        sortedPeriods: Array.from(c.periodNumbers).sort((a, b) => a - b),
+      }))
+      .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }));
+  }, [filteredTimetables, classes]);
+
   if (loading && timetables.length === 0) return <Loader />;
 
   // Compute live operational summary metrics from loaded timetables
-  const totalPeriodsCount = timetables.reduce((acc, t) => acc + (t.periods?.length || 0), 0);
-  const uniqueClassesCount = new Set(timetables.map((t) => t.class?._id || t.class)).size;
+  const totalPeriodsCount = filteredTimetables.reduce((acc, t) => acc + (t.periods?.length || 0), 0);
+  const uniqueClassesCount = new Set(filteredTimetables.map((t) => t.class?._id || t.class)).size;
 
   return (
     <div className="space-y-6">
@@ -379,16 +441,19 @@ const Timetable = () => {
 
       {/* ── Main Schedule Workspace ── */}
       <div className="card overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#162033] shadow-sm">
-        {/* Class Filter Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        {/* Class, Section, Day & View Mode Filter Bar */}
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-sm shrink-0">
               <FiFilter />
             </div>
-            <div className="w-64">
+            <div className="w-56">
               <select
                 value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value)}
+                onChange={(e) => {
+                  setSelectedClass(e.target.value);
+                  setSelectedSection('');
+                }}
                 className="select-field text-xs py-2 w-full"
                 aria-label="Filter schedule by academic class"
               >
@@ -400,32 +465,202 @@ const Timetable = () => {
                 ))}
               </select>
             </div>
+
+            {sectionOptions.length > 0 && (
+              <div className="w-40">
+                <select
+                  value={selectedSection}
+                  onChange={(e) => setSelectedSection(e.target.value)}
+                  className="select-field text-xs py-2 w-full"
+                  aria-label="Filter schedule by section"
+                >
+                  <option value="">All Sections</option>
+                  {sectionOptions.map((sec) => (
+                    <option key={sec} value={sec}>
+                      Section {sec}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="w-40">
+              <select
+                value={selectedDayFilter}
+                onChange={(e) => setSelectedDayFilter(e.target.value)}
+                className="select-field text-xs py-2 w-full"
+                aria-label="Filter schedule by day"
+              >
+                <option value="">All Weekdays</option>
+                {['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((d) => (
+                  <option key={d} value={d}>
+                    {getDayLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {(selectedClass || selectedSection || selectedDayFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedClass('');
+                  setSelectedSection('');
+                  setSelectedDayFilter('');
+                }}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
 
-          {selectedClass && (
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 self-start lg:self-auto">
             <button
-              onClick={() => setSelectedClass('')}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold self-start sm:self-auto"
+              type="button"
+              onClick={() => setViewMode('weekly')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'weekly'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+              }`}
             >
-              Reset to view all class schedules
+              <FiGrid className="text-xs" /> Weekly Grid
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setViewMode('daywise')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'daywise'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+              }`}
+            >
+              <FiList className="text-xs" /> Day-Wise Directory
+            </button>
+          </div>
         </div>
 
         {/* Timetables Container */}
-        {timetables.length === 0 ? (
+        {filteredTimetables.length === 0 ? (
           <div className="p-12">
             <EmptyState
               icon={FiCalendar}
               title="No timetable schedules configured"
-              description="No weekly class periods have been set up yet for the selected cohort."
+              description="No weekly class periods have been set up yet for the selected cohort or filter."
               actionLabel="Create Schedule"
               onAction={handleAddTimetable}
             />
           </div>
+        ) : viewMode === 'weekly' ? (
+          <div className="p-5 sm:p-6 space-y-6">
+            {weeklyCohorts.map((cohort) => (
+              <div
+                key={cohort.key}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a263e] overflow-hidden shadow-xs"
+              >
+                <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <FiLayers className="text-indigo-600 dark:text-indigo-400" />
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {cohort.className}
+                      {cohort.section ? ` · Section ${cohort.section}` : ''}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50">
+                      {Object.keys(cohort.byDay).length} Days Configured
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Click Edit on any day column header to modify periods
+                  </span>
+                </div>
+
+                {cohort.sortedPeriods.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-400 italic">
+                    No periods assigned to this class yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                          <th className="py-3 px-4 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-28">
+                            Period
+                          </th>
+                          {weekDays.map((dayKey) => {
+                            const dayTt = cohort.byDay[dayKey];
+                            return (
+                              <th
+                                key={dayKey}
+                                className="py-3 px-3 font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider border-l border-slate-200/80 dark:border-slate-800"
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span>{getDayLabel(dayKey)}</span>
+                                  {dayTt && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditTimetable(dayTt)}
+                                      className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                      title={`Edit ${getDayLabel(dayKey)} Schedule`}
+                                    >
+                                      <FiEdit2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {cohort.sortedPeriods.map((periodNum) => (
+                          <tr key={periodNum} className="hover:bg-slate-50/40 dark:hover:bg-slate-800/20">
+                            <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 bg-slate-50/40 dark:bg-slate-800/20 whitespace-nowrap align-top">
+                              Period {periodNum}
+                            </td>
+                            {weekDays.map((dayKey) => {
+                              const dayTt = cohort.byDay[dayKey];
+                              const slot = (dayTt?.periods || []).find(
+                                (p) => Number(p.periodNumber) === periodNum
+                              );
+                              return (
+                                <td
+                                  key={dayKey}
+                                  className="py-2.5 px-2.5 border-l border-slate-100 dark:border-slate-800/70 align-top"
+                                >
+                                  {slot ? (
+                                    <div className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 space-y-1">
+                                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                                        {getSubjectName(slot.subject)}
+                                      </p>
+                                      <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                                        {getTeacherName(slot.teacher)}
+                                      </p>
+                                      <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono pt-0.5">
+                                        <span>
+                                          {slot.startTime}–{slot.endTime}
+                                        </span>
+                                        {slot.room && <span>Rm {slot.room}</span>}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-300 dark:text-slate-600">—</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="p-5 sm:p-6 space-y-6">
-            {timetables.map((timetable) => (
+            {filteredTimetables.map((timetable) => (
               <div
                 key={timetable._id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a263e] overflow-hidden shadow-xs"
@@ -439,7 +674,8 @@ const Timetable = () => {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                          {timetable.class?.name || 'Class'} — {getDayLabel(timetable.day)}
+                          {timetable.class?.name || 'Class'}
+                          {timetable.section ? ` (${timetable.section})` : ''} — {getDayLabel(timetable.day)}
                         </h4>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
                           {timetable.periods?.length || 0} Periods
@@ -486,7 +722,9 @@ const Timetable = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {timetable.periods && timetable.periods.length > 0 ? (
-                        timetable.periods.map((period) => (
+                        [...timetable.periods]
+                          .sort((a, b) => (Number(a.periodNumber) || 0) - (Number(b.periodNumber) || 0))
+                          .map((period) => (
                           <tr
                             key={period.periodNumber}
                             className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"

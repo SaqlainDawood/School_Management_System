@@ -77,6 +77,7 @@ const NAV_CONFIG = {
       group: null,
       items: [
         { to: '/teacher/dashboard', icon: FiHome, label: 'Dashboard' },
+        { to: '/teacher/timetable', icon: FiCalendar, label: 'My Timetable' },
         { to: '/teacher/classes', icon: FiLayers, label: 'My Classes' },
         { to: '/teacher/attendance', icon: FiClock, label: 'Attendance' },
         { to: '/teacher/assignments', icon: FiFileText, label: 'Assignments' },

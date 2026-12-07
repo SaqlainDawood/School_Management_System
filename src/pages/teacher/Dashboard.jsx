@@ -137,6 +137,9 @@ const TeacherDashboard = () => {
         }
       />
 
+      {/* ── Daily & Weekly Teaching Schedule (Prominent near top) ── */}
+      <TeacherSchedule showViewFullButton />
+
       {/* ── Faculty Workflows / Primary Actions (Always accessible) ── */}
       <div className="card p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#162033] shadow-sm">
         <div className="flex items-center justify-between mb-3.5">
@@ -168,9 +171,6 @@ const TeacherDashboard = () => {
           ))}
         </div>
       </div>
-
-      {/* ── Daily & Weekly Teaching Schedule (from the Admin-configured timetable) ── */}
-      <TeacherSchedule />
 
       {/* ── Analytics & Live Statistics Section ── */}
       {error ? (

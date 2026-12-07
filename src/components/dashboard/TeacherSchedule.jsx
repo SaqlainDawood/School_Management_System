@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FiBook,
   FiLayers,
@@ -10,6 +11,9 @@ import {
   FiAlertCircle,
   FiCoffee,
   FiPlayCircle,
+  FiArrowRight,
+  FiGrid,
+  FiList,
 } from 'react-icons/fi';
 import StatsCard from './StatsCard';
 import Button from '../forms/Button';
@@ -226,16 +230,24 @@ const ScheduleSkeleton = () => (
   </div>
 );
 
+const sortPeriods = (list = []) =>
+  [...list].sort((a, b) => {
+    const pDiff = (Number(a.periodNumber) || 0) - (Number(b.periodNumber) || 0);
+    if (pDiff !== 0) return pDiff;
+    return toMinutes(a.startTime || '00:00') - toMinutes(b.startTime || '00:00');
+  });
+
 // ============================================
 // Main component
 // ============================================
-const TeacherSchedule = () => {
+const TeacherSchedule = ({ showViewFullButton = false, showWeeklyGridDefault = false }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(null);
+  const [weeklyMode, setWeeklyMode] = useState(showWeeklyGridDefault ? 'grid' : 'day');
 
   const load = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -281,7 +293,22 @@ const TeacherSchedule = () => {
   const activeDay =
     selectedDay || (visibleDays.includes(todayKey) ? todayKey : 'monday');
 
-  const todayPeriods = weekly[todayKey] || [];
+  const todayPeriods = useMemo(() => sortPeriods(weekly[todayKey] || []), [weekly, todayKey]);
+  const activeDayPeriods = useMemo(
+    () => sortPeriods(weekly[activeDay] || []),
+    [weekly, activeDay]
+  );
+
+  // Derive actual period numbers present across weekly schedule (never invent empty periods)
+  const weeklyPeriodNumbers = useMemo(() => {
+    const set = new Set();
+    visibleDays.forEach((d) => {
+      (weekly[d] || []).forEach((p) => {
+        if (p.periodNumber != null) set.add(Number(p.periodNumber));
+      });
+    });
+    return Array.from(set).sort((a, b) => a - b);
+  }, [weekly, visibleDays]);
   const completedCount = todayPeriods.filter((p) => getStatus(p, nowMin) === 'completed').length;
   const remainingCount = todayPeriods.length - completedCount;
   const ongoing = todayPeriods.find((p) => getStatus(p, nowMin) === 'ongoing');
@@ -384,15 +411,27 @@ const TeacherSchedule = () => {
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">{todayLabel}</p>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={FiRefreshCw}
-            loading={refreshing}
-            onClick={() => load(true)}
-          >
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={FiRefreshCw}
+              loading={refreshing}
+              onClick={() => load(true)}
+            >
+              Refresh
+            </Button>
+            {showViewFullButton && (
+              <Link
+                to="/teacher/timetable"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-sm"
+              >
+                <FiCalendar className="text-xs" />
+                <span>View Full Timetable</span>
+                <FiArrowRight className="text-xs" />
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Ongoing / next class banner */}
@@ -453,90 +492,208 @@ const TeacherSchedule = () => {
 
       {/* ── My Weekly Timetable ── */}
       <div className="card overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            My Weekly Timetable
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {summary.hasTimetable
-              ? `${summary.totalPeriodsWeek} ${
-                  summary.totalPeriodsWeek === 1 ? 'period' : 'periods'
-                } per week`
-              : 'Your complete weekly teaching schedule'}
-          </p>
-        </div>
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              My Weekly Timetable
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {summary.hasTimetable
+                ? `${summary.totalPeriodsWeek} ${
+                    summary.totalPeriodsWeek === 1 ? 'period' : 'periods'
+                  } per week`
+                : 'Your complete weekly teaching schedule'}
+            </p>
+          </div>
 
-        {/* Day tabs */}
-        <div
-          role="tablist"
-          aria-label="Weekdays"
-          className="flex gap-1.5 overflow-x-auto px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800"
-        >
-          {visibleDays.map((day) => {
-            const count = weekly[day]?.length || 0;
-            const isActive = day === activeDay;
-            const isToday = day === todayKey;
-            return (
+          {summary.hasTimetable && (
+            <div className="hidden md:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <button
-                key={day}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setSelectedDay(day)}
-                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                onClick={() => setWeeklyMode('grid')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  weeklyMode === 'grid'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                 }`}
               >
-                <span>
-                  <span className="sm:hidden">{capitalize(day).slice(0, 3)}</span>
-                  <span className="hidden sm:inline">{capitalize(day)}</span>
-                </span>
-                {isToday && (
-                  <span
-                    className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                      isActive
-                        ? 'bg-white/20 text-white'
-                        : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
-                    }`}
-                  >
-                    Today
-                  </span>
-                )}
-                <span
-                  className={`min-w-[1.25rem] text-center text-[10px] px-1.5 py-0.5 rounded-full ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  {count}
-                </span>
+                <FiGrid className="text-xs" /> Weekly Grid
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => setWeeklyMode('day')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  weeklyMode === 'day'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                <FiList className="text-xs" /> Day Tabs
+              </button>
+            </div>
+          )}
         </div>
 
-        {loading ? (
-          <ScheduleSkeleton />
-        ) : !summary.hasTimetable ? (
-          <EmptyBlock
-            icon={FiCalendar}
-            title="No timetable configured"
-            description={noTimetableMessage}
-          />
-        ) : (weekly[activeDay] || []).length === 0 ? (
-          <EmptyBlock
-            title={`No periods on ${capitalize(activeDay)}`}
-            description="You have no classes scheduled on this day."
-          />
-        ) : (
-          <DaySchedule
-            periods={weekly[activeDay]}
-            nowMin={activeDay === todayKey ? nowMin : null}
-          />
+        {/* Desktop Weekly Matrix View */}
+        {!loading && summary.hasTimetable && weeklyMode === 'grid' && weeklyPeriodNumbers.length > 0 && (
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+                  <th className="py-3 px-4 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-28">
+                    Period
+                  </th>
+                  {visibleDays.map((day) => {
+                    const isToday = day === todayKey;
+                    return (
+                      <th
+                        key={day}
+                        className={`py-3 px-3 font-bold uppercase tracking-wider border-l border-slate-200/80 dark:border-slate-800 ${
+                          isToday
+                            ? 'bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span>{capitalize(day)}</span>
+                          {isToday && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">
+                              Today
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                {weeklyPeriodNumbers.map((periodNum) => (
+                  <tr key={periodNum} className="hover:bg-slate-50/40 dark:hover:bg-slate-800/20">
+                    <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-slate-800/30 whitespace-nowrap align-top">
+                      {ordinal(periodNum)} Period
+                    </td>
+                    {visibleDays.map((day) => {
+                      const matches = (weekly[day] || []).filter(
+                        (p) => Number(p.periodNumber) === periodNum
+                      );
+                      const isToday = day === todayKey;
+                      return (
+                        <td
+                          key={day}
+                          className={`py-2.5 px-2.5 border-l border-slate-100 dark:border-slate-800/70 align-top ${
+                            isToday ? 'bg-indigo-50/20 dark:bg-indigo-950/10' : ''
+                          }`}
+                        >
+                          {matches.length === 0 ? (
+                            <span className="text-slate-300 dark:text-slate-600">—</span>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {matches.map((slot, idx) => (
+                                <div
+                                  key={`${slot.class?._id || idx}-${slot.startTime}`}
+                                  className="p-2.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-slate-800 shadow-2xs"
+                                >
+                                  <p className="font-bold text-slate-900 dark:text-white truncate">
+                                    {slot.subject?.name || 'Subject'}
+                                  </p>
+                                  <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                                    {classLabel(slot)}
+                                  </p>
+                                  <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                    <span>
+                                      {slot.startTime}–{slot.endTime}
+                                    </span>
+                                    {slot.room && <span>Rm {slot.room}</span>}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+
+        {/* Day Tabs (Always shown on mobile, or on desktop when Day Tabs selected) */}
+        <div className={weeklyMode === 'grid' && summary.hasTimetable ? 'md:hidden' : ''}>
+          {/* Day tabs */}
+          <div
+            role="tablist"
+            aria-label="Weekdays"
+            className="flex gap-1.5 overflow-x-auto px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800"
+          >
+            {visibleDays.map((day) => {
+              const count = weekly[day]?.length || 0;
+              const isActive = day === activeDay;
+              const isToday = day === todayKey;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedDay(day)}
+                  className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                    isActive
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span>
+                    <span className="sm:hidden">{capitalize(day).slice(0, 3)}</span>
+                    <span className="hidden sm:inline">{capitalize(day)}</span>
+                  </span>
+                  {isToday && (
+                    <span
+                      className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
+                      }`}
+                    >
+                      Today
+                    </span>
+                  )}
+                  <span
+                    className={`min-w-[1.25rem] text-center text-[10px] px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {loading ? (
+            <ScheduleSkeleton />
+          ) : !summary.hasTimetable ? (
+            <EmptyBlock
+              icon={FiCalendar}
+              title="No timetable configured"
+              description={noTimetableMessage}
+            />
+          ) : activeDayPeriods.length === 0 ? (
+            <EmptyBlock
+              title={`No periods on ${capitalize(activeDay)}`}
+              description="You have no classes scheduled on this day."
+            />
+          ) : (
+            <DaySchedule
+              periods={activeDayPeriods}
+              nowMin={activeDay === todayKey ? nowMin : null}
+            />
+          )}
+        </div>
       </div>
     </section>
   );

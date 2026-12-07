@@ -62,6 +62,7 @@ import TeacherAssignments from './pages/teacher/Assignments';
 import TeacherResults from './pages/teacher/Results';
 import TeacherClasses from './pages/teacher/Classes';
 import TeacherProfile from './pages/teacher/Profile';
+import TeacherTimetable from './pages/teacher/Timetable';
 
 // Student Pages
 import StudentDashboard from './pages/student/Dashboard';
@@ -204,6 +205,7 @@ const App = () => {
         >
           <Route index element={<Navigate to="/teacher/dashboard" replace />} />
           <Route path="dashboard" element={<TeacherDashboard />} />
+          <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="attendance" element={<TeacherAttendance />} />
           <Route path="assignments" element={<TeacherAssignments />} />
           <Route path="results" element={<TeacherResults />} />

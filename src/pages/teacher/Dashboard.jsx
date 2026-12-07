@@ -27,6 +27,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatsCard from '../../components/dashboard/StatsCard';
 import ChartCard from '../../components/dashboard/ChartCard';
 import RecentActivity from '../../components/dashboard/RecentActivity';
+import TeacherSchedule from '../../components/dashboard/TeacherSchedule';
 import Loader from '../../components/common/Loader';
 import Button from '../../components/forms/Button';
 import api from '../../utils/api';
@@ -167,6 +168,9 @@ const TeacherDashboard = () => {
           ))}
         </div>
       </div>
+
+      {/* ── Daily & Weekly Teaching Schedule (from the Admin-configured timetable) ── */}
+      <TeacherSchedule />
 
       {/* ── Analytics & Live Statistics Section ── */}
       {error ? (

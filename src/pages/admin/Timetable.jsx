@@ -209,6 +209,10 @@ const Timetable = () => {
       toast.error('Please select a subject for this period');
       return;
     }
+    if (!periodForm.teacher) {
+      toast.error('Please select a teacher for this period');
+      return;
+    }
 
     const newPeriod = {
       periodNumber: parseInt(periodForm.periodNumber),

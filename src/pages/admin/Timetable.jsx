@@ -17,7 +17,6 @@ import {
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
 import Button from '../../components/forms/Button';
-import Input from '../../components/forms/Input';
 import Select from '../../components/forms/Select';
 import Modal from '../../components/modals/Modal';
 import Loader from '../../components/common/Loader';
@@ -58,6 +57,10 @@ const Timetable = () => {
     room: '',
   });
   const [editingPeriodIndex, setEditingPeriodIndex] = useState(null);
+  const [academicYearDate, setAcademicYearDate] = useState(() => {
+    const y = new Date().getFullYear();
+    return `${y}-01-01`;
+  });
   const [errors, setErrors] = useState({});
 
   const periodTimes = [
@@ -123,6 +126,65 @@ const Timetable = () => {
     fetchTimetables();
   }, [fetchTimetables]);
 
+  const extractId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  };
+
+  const getSubjectsForClass = useCallback(
+    (classId) => {
+      if (!classId) return [];
+      const targetId = String(classId);
+      const classObj = classes.find((c) => String(c._id) === targetId);
+      const classSubjectIds = new Set(
+        Array.isArray(classObj?.subjects)
+          ? classObj.subjects.map(extractId).filter(Boolean)
+          : []
+      );
+
+      const seen = new Set();
+      return subjects.filter((subj) => {
+        const sid = extractId(subj?._id || subj?.id);
+        if (!sid || seen.has(sid)) return false;
+
+        const inSubjectClasses =
+          Array.isArray(subj.classes) &&
+          subj.classes.some((c) => extractId(c) === targetId);
+        const matchesSingleClass =
+          extractId(subj.class) === targetId ||
+          extractId(subj.classId) === targetId;
+        const inClassObj = classSubjectIds.has(sid);
+
+        if (inSubjectClasses || matchesSingleClass || inClassObj) {
+          seen.add(sid);
+          return true;
+        }
+        return false;
+      });
+    },
+    [classes, subjects]
+  );
+
+  const classSubjects = useMemo(
+    () => getSubjectsForClass(formData.class),
+    [getSubjectsForClass, formData.class]
+  );
+
+  const invalidPeriodSubjects = useMemo(() => {
+    if (!formData.class || formData.periods.length === 0) return [];
+    const validIds = new Set(classSubjects.map((s) => String(s._id)));
+    return formData.periods.filter((p) => {
+      const sid = extractId(p.subject);
+      return sid && !validIds.has(sid);
+    });
+  }, [formData.class, formData.periods, classSubjects]);
+
+  const yearToDateInput = (yearVal) => {
+    const match = String(yearVal || '').match(/(\d{4})/);
+    return match ? `${match[1]}-01-01` : '';
+  };
+
   const getSubjectName = (subjectId) => {
     if (!subjectId) return 'Unassigned';
     if (typeof subjectId === 'object' && subjectId.name) return subjectId.name;
@@ -140,15 +202,18 @@ const Timetable = () => {
   };
 
   const handleAddTimetable = () => {
+    const defaultClass = selectedClass || (classes[0]?._id || '');
+    const defaultYear = new Date().getFullYear().toString();
     setEditingTimetable(null);
     setFormData({
-      class: selectedClass || (classes[0]?._id || ''),
+      class: defaultClass,
       section: '',
       day: 'monday',
-      academicYear: new Date().getFullYear().toString(),
+      academicYear: defaultYear,
       semester: 'annual',
       periods: [],
     });
+    setAcademicYearDate(yearToDateInput(defaultYear));
     setPeriodForm({
       periodNumber: 1,
       startTime: periodTimes[0].start,
@@ -163,15 +228,17 @@ const Timetable = () => {
   };
 
   const handleEditTimetable = (timetable) => {
+    const yearValue = timetable.academicYear || '';
     setEditingTimetable(timetable);
     setFormData({
       class: timetable.class?._id || timetable.class || '',
       section: timetable.section || '',
       day: timetable.day || 'monday',
-      academicYear: timetable.academicYear || '',
+      academicYear: yearValue,
       semester: timetable.semester || 'annual',
       periods: timetable.periods || [],
     });
+    setAcademicYearDate(yearToDateInput(yearValue));
     const nextPeriodNum = (timetable.periods?.length || 0) + 1;
     const nextTime = periodTimes.find((p) => p.number === nextPeriodNum) || periodTimes[0];
     setPeriodForm({
@@ -188,8 +255,52 @@ const Timetable = () => {
   };
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setErrors({ ...errors, [e.target.name]: '' });
+    const { name, value } = e.target;
+    if (name === 'class') {
+      const nextSubjects = getSubjectsForClass(value);
+      const validIds = new Set(nextSubjects.map((s) => String(s._id)));
+
+      if (periodForm.subject && !validIds.has(String(periodForm.subject))) {
+        setPeriodForm((prev) => ({ ...prev, subject: '' }));
+      }
+
+      if (!editingTimetable && formData.periods.length > 0) {
+        const keptPeriods = formData.periods.filter((p) =>
+          validIds.has(extractId(p.subject))
+        );
+        const removedCount = formData.periods.length - keptPeriods.length;
+        if (removedCount > 0) {
+          toast.info(
+            `Cleared ${removedCount} period ${removedCount === 1 ? 'slot' : 'slots'} whose subject is not assigned to the newly selected class.`
+          );
+        }
+        setFormData((prev) => ({ ...prev, class: value, periods: keptPeriods }));
+      } else {
+        setFormData((prev) => ({ ...prev, class: value }));
+      }
+      setErrors((prev) => ({ ...prev, class: '', periods: '' }));
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: '' }));
+  };
+
+  const handleAcademicYearDateChange = (e) => {
+    const dateVal = e.target.value;
+    setAcademicYearDate(dateVal);
+    if (!dateVal) {
+      setFormData((prev) => ({ ...prev, academicYear: '' }));
+      setErrors((prev) => ({ ...prev, academicYear: 'Please select an academic year date' }));
+      return;
+    }
+    const pickedYear = dateVal.slice(0, 4);
+    const isRange = /^\d{4}-\d{4}$/.test(String(formData.academicYear || '').trim());
+    const nextAcademicYear = isRange
+      ? `${pickedYear}-${Number(pickedYear) + 1}`
+      : pickedYear;
+    setFormData((prev) => ({ ...prev, academicYear: nextAcademicYear }));
+    setErrors((prev) => ({ ...prev, academicYear: '' }));
   };
 
   const handlePeriodChange = (e) => {
@@ -261,8 +372,19 @@ const Timetable = () => {
       setErrors({ class: 'Please select a class' });
       return;
     }
+    if (!formData.academicYear) {
+      setErrors({ academicYear: 'Please select an academic year date' });
+      return;
+    }
     if (formData.periods.length === 0) {
       setErrors({ periods: 'At least one period is required' });
+      return;
+    }
+    if (invalidPeriodSubjects.length > 0) {
+      setErrors({
+        periods:
+          'One or more period slots reference subjects not assigned to the selected class. Remove or replace them before saving.',
+      });
       return;
     }
 
@@ -845,14 +967,41 @@ const Timetable = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Academic Year"
-              name="academicYear"
-              value={formData.academicYear}
-              onChange={handleChange}
-              placeholder="e.g. 2026-2027"
-              required
-            />
+            <div>
+              <label
+                htmlFor="timetable-academic-year-date"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Academic Year <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <FiCalendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="timetable-academic-year-date"
+                  type="date"
+                  name="academicYearDate"
+                  value={academicYearDate}
+                  onChange={handleAcademicYearDateChange}
+                  required
+                  className={`input-field pl-10 pr-3.5 py-2.5 text-sm rounded-xl w-full ${
+                    errors.academicYear
+                      ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20'
+                      : ''
+                  }`}
+                />
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Selected year:{' '}
+                  <strong className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                    {formData.academicYear || 'Not selected'}
+                  </strong>
+                </span>
+                {errors.academicYear && (
+                  <span className="text-rose-500 font-medium">{errors.academicYear}</span>
+                )}
+              </div>
+            </div>
             <Select
               label="Academic Term"
               name="semester"
@@ -921,12 +1070,20 @@ const Timetable = () => {
                     name="subject"
                     value={periodForm.subject}
                     onChange={handlePeriodChange}
+                    disabled={!formData.class || classSubjects.length === 0}
                     className="select-field text-xs py-1.5 w-full"
+                    aria-label="Subject for selected class"
                   >
-                    <option value="">Select...</option>
-                    {subjects.map((s) => (
+                    <option value="">
+                      {!formData.class
+                        ? 'Select a class first.'
+                        : classSubjects.length === 0
+                          ? 'No subjects assigned to this class.'
+                          : 'Select subject...'}
+                    </option>
+                    {classSubjects.map((s) => (
                       <option key={s._id} value={s._id}>
-                        {s.name}
+                        {s.name}{s.code ? ` (${s.code})` : ''}
                       </option>
                     ))}
                   </select>
@@ -1012,6 +1169,12 @@ const Timetable = () => {
                   </tbody>
                 </table>
               </div>
+            )}
+            {invalidPeriodSubjects.length > 0 && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                Warning: {invalidPeriodSubjects.length} scheduled period{' '}
+                {invalidPeriodSubjects.length === 1 ? 'slot references' : 'slots reference'} a subject not currently assigned to the selected class.
+              </p>
             )}
             {errors.periods && (
               <p className="text-xs text-rose-500">{errors.periods}</p>

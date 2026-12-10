@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-toastify';
-import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiCopy, FiUserPlus, FiUsers } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiArrowRight, FiCheckCircle, FiCopy, FiUserPlus, FiUsers } from 'react-icons/fi';
 import PageHeader from '../../components/common/PageHeader';
 import Button from '../../components/forms/Button';
 import EnrollmentStepper from '../../components/students/enrollment/EnrollmentStepper';
@@ -12,7 +12,7 @@ import AcademicEnrollmentStep from '../../components/students/enrollment/Academi
 import EnrollmentReviewStep from '../../components/students/enrollment/EnrollmentReviewStep';
 import { StepHeader } from '../../components/students/enrollment/StepShell';
 import {
-  ENROLLMENT_STEPS, INITIAL_ENROLLMENT_FORM, validateStep, FIELD_TO_STEP,
+  ENROLLMENT_STEPS, INITIAL_ENROLLMENT_FORM, validateStep, FIELD_TO_STEP, classifyEnrollmentError,
 } from '../../components/students/enrollment/enrollmentConfig';
 import api from '../../utils/api';
 
@@ -32,6 +32,8 @@ const EnrollStudent = () => {
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
+  const [ambiguousFailure, setAmbiguousFailure] = useState(false);
   const submittingRef = useRef(false);
 
   const selectedClass = useMemo(() => classes.find((c) => c._id === form.class) || null, [classes, form.class]);
@@ -86,6 +88,7 @@ const EnrollStudent = () => {
   const setField = useCallback((name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => (prev[name] ? { ...prev, [name]: '' } : prev));
+    setSubmitError(null);
   }, []);
 
   const handleChange = (e) => setField(e.target.name, e.target.value);
@@ -93,6 +96,7 @@ const EnrollStudent = () => {
   const handlePhoto = (file) => {
     setPhoto(file);
     setErrors((prev) => ({ ...prev, avatar: '' }));
+    setSubmitError(null);
   };
 
   const markCompleted = (i) => setCompleted((prev) => (prev.includes(i) ? prev : [...prev, i]));
@@ -183,16 +187,44 @@ const EnrollStudent = () => {
   const buildFormData = () => {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'string' ? v.trim() : v));
-    if (photo) fd.append('avatar', photo);
+    if (photo instanceof Blob) fd.append('avatar', photo, photo.name || 'avatar');
     return fd;
+  };
+
+  /** Verifies via read-only check whether a previous ambiguous attempt already created the student. */
+  const verifyNotAlreadyCreated = async () => {
+    try {
+      await api.get('/api/students/enroll/check', {
+        params: {
+          class: form.class,
+          sectionId: form.sectionId || undefined,
+          studentId: form.studentId.trim(),
+          rollNumber: form.rollNumber.trim(),
+          email: form.email.trim(),
+        },
+      });
+      return true;
+    } catch (err) {
+      const { field, message } = err.response?.data || {};
+      const conflictMsg = message || 'A student with these enrollment details may already exist. Please check Student Directory before submitting again.';
+      setSubmitError({ status: err.response?.status || null, message: conflictMsg, isAmbiguous: false, isPhotoError: false });
+      if (field && FIELD_TO_STEP[field] !== undefined) {
+        setErrors((prev) => ({ ...prev, [field]: conflictMsg }));
+      }
+      toast.error(conflictMsg);
+      return false;
+    }
   };
 
   const handleSubmit = async () => {
     if (submittingRef.current) return;
 
-    // Re-validate everything
+    // Re-validate everything including actual File/Blob presence for avatar
     for (let i = 0; i < 3; i += 1) {
       const e = validateStep(i, form, { photo, selectedClass });
+      if (i === 0 && photo && !(photo instanceof Blob)) {
+        e.avatar = 'Invalid photograph file reference. Please re-select the photo.';
+      }
       if (Object.keys(e).length) {
         setErrors((prev) => ({ ...prev, ...e }));
         setStep(i);
@@ -205,25 +237,37 @@ const EnrollStudent = () => {
     submittingRef.current = true;
     setSubmitting(true);
     setProgress(0);
+    setSubmitError(null);
+
     try {
+      // Prevent duplicate enrollment when retrying after an earlier network/5xx ambiguity
+      if (ambiguousFailure) {
+        const okToProceed = await verifyNotAlreadyCreated();
+        if (!okToProceed) return;
+      }
+
       const res = await api.post('/api/students/enroll', buildFormData(), {
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: (ev) => {
           if (ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total));
         },
       });
+      setAmbiguousFailure(false);
       setResult(res.data);
       toast.success('Student enrolled successfully');
     } catch (err) {
-      const data = err.response?.data;
-      const serverErrors = data?.errors && !Array.isArray(data.errors) ? data.errors : null;
-      if (serverErrors) {
-        setErrors((prev) => ({ ...prev, ...serverErrors }));
-        const firstField = Object.keys(serverErrors).find((f) => FIELD_TO_STEP[f] !== undefined);
-        if (firstField !== undefined) setStep(FIELD_TO_STEP[firstField]);
-        focusFirstError(serverErrors);
+      const info = classifyEnrollmentError(err);
+      setAmbiguousFailure(info.isAmbiguous);
+      setSubmitError(info);
+
+      if (Object.keys(info.fieldErrors).length > 0) {
+        setErrors((prev) => ({ ...prev, ...info.fieldErrors }));
       }
-      toast.error(data?.message || 'Enrollment failed. Please try again.');
+      if (info.targetStep !== null) {
+        setStep(info.targetStep);
+        focusFirstError(info.fieldErrors);
+      }
+      toast.error(info.message);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -234,6 +278,8 @@ const EnrollStudent = () => {
     setForm(INITIAL_ENROLLMENT_FORM());
     setPhoto(null);
     setErrors({});
+    setSubmitError(null);
+    setAmbiguousFailure(false);
     setCompleted([]);
     setStep(0);
     setResult(null);
@@ -331,6 +377,34 @@ const EnrollStudent = () => {
             </div>
             <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+            </div>
+          </div>
+        )}
+
+        {submitError && !submitting && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
+              <FiAlertTriangle className="text-rose-600 dark:text-rose-400 text-base mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  Submission failed{submitError.status ? ` (HTTP ${submitError.status})` : ''}
+                </p>
+                <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">{submitError.message}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {step !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setStep(0); focusFirstError({ avatar: 'Check photo' }); }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 hover:bg-rose-100/60 dark:hover:bg-slate-700 transition-colors"
+                >
+                  Edit Photo (Step 1)
+                </button>
+              )}
             </div>
           </div>
         )}

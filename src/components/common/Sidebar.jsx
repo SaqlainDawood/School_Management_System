@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   FiHome,
   FiUsers,
@@ -21,6 +21,8 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiX,
+  FiChevronDown,
+  FiUserPlus,
 } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES, ROLE_LABELS } from '../../utils/constants';
@@ -36,7 +38,15 @@ const NAV_CONFIG = {
     {
       group: 'People',
       items: [
-        { to: '/admin/students', icon: FiUsers, label: 'Students' },
+        {
+          icon: FiUsers,
+          label: 'Students',
+          basePath: '/admin/students',
+          children: [
+            { to: '/admin/students', icon: FiUsers, label: 'Student Directory', end: true },
+            { to: '/admin/students/enroll', icon: FiUserPlus, label: 'Enroll Student' },
+          ],
+        },
         { to: '/admin/teachers', icon: FiUser, label: 'Teachers' },
       ],
     },
@@ -167,9 +177,10 @@ const ROLE_BADGE_COLOR = {
 
 // ─── NavItem ─────────────────────────────────────────────────────────────────
 
-const NavItem = ({ to, icon: Icon, label, collapsed }) => (
+const NavItem = ({ to, icon: Icon, label, collapsed, end }) => (
   <NavLink
     to={to}
+    end={end}
     className={({ isActive }) =>
       `relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group
        ${isActive
@@ -184,6 +195,58 @@ const NavItem = ({ to, icon: Icon, label, collapsed }) => (
     {!collapsed && <span className="truncate">{label}</span>}
   </NavLink>
 );
+
+// ─── NavGroup (expandable) ───────────────────────────────────────────────────
+
+const NavGroup = ({ icon: Icon, label, basePath, children, collapsed }) => {
+  const { pathname } = useLocation();
+  const inside = pathname === basePath || pathname.startsWith(`${basePath}/`);
+  const [open, setOpen] = useState(inside);
+
+  // Auto-expand when navigating into the group
+  useEffect(() => {
+    if (inside) setOpen(true);
+  }, [inside]);
+
+  // Collapsed sidebar: show each child as an icon-only link
+  if (collapsed) {
+    return (
+      <ul className="space-y-0.5">
+        {children.map((c) => (
+          <li key={c.to}>
+            <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={`nav-group-${label}`}
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 border-l-2
+          ${inside && !open ? 'text-indigo-300 border-indigo-400 bg-indigo-600/10' : 'text-slate-400 hover:text-slate-100 hover:bg-white/5 border-transparent'}`}
+      >
+        <Icon className="flex-shrink-0 w-[18px] h-[18px]" />
+        <span className="truncate flex-1 text-left">{label}</span>
+        <FiChevronDown className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <ul id={`nav-group-${label}`} className="mt-0.5 ml-4 pl-2 border-l border-white/10 space-y-0.5">
+          {children.map((c) => (
+            <li key={c.to}>
+              <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed={false} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
@@ -294,13 +357,23 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavItem
-                    to={item.to}
-                    icon={item.icon}
-                    label={item.label}
-                    collapsed={collapsed && !isDrawer}
-                  />
+                <li key={item.to || item.label}>
+                  {item.children ? (
+                    <NavGroup
+                      icon={item.icon}
+                      label={item.label}
+                      basePath={item.basePath}
+                      children={item.children}
+                      collapsed={collapsed && !isDrawer}
+                    />
+                  ) : (
+                    <NavItem
+                      to={item.to}
+                      icon={item.icon}
+                      label={item.label}
+                      collapsed={collapsed && !isDrawer}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

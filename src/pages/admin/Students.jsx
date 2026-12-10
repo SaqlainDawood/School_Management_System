@@ -368,9 +368,18 @@ const Students = () => {
                           >
                             <td className="px-5 py-3.5 whitespace-nowrap">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
-                                  {initial}
-                                </div>
+                                {student.user?.avatar?.startsWith('http') ? (
+                                  <img
+                                    src={student.user.avatar}
+                                    alt={student.user?.name || 'Student'}
+                                    loading="lazy"
+                                    className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm"
+                                  />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
+                                    {initial}
+                                  </div>
+                                )}
                                 <div>
                                   <p className="font-semibold text-slate-900 dark:text-white">
                                     {student.user?.name}

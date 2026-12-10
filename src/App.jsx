@@ -42,6 +42,7 @@ import Settings from './pages/superadmin/Settings';
 // Admin Pages
 import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
+import EnrollStudent from './pages/admin/EnrollStudent';
 import Teachers from './pages/admin/Teachers';
 import Classes from './pages/admin/Classes';
 import Subjects from './pages/admin/Subjects';
@@ -179,6 +180,7 @@ const App = () => {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="students" element={<Students />} />
+          <Route path="students/enroll" element={<EnrollStudent />} />
           <Route path="teachers" element={<Teachers />} />
           <Route path="classes" element={<Classes />} />
           <Route path="subjects" element={<Subjects />} />

@@ -1,0 +1,318 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'react-toastify';
+import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiCopy, FiUserPlus, FiUsers } from 'react-icons/fi';
+import PageHeader from '../../components/common/PageHeader';
+import Button from '../../components/forms/Button';
+import EnrollmentStepper from '../../components/students/enrollment/EnrollmentStepper';
+import StudentPersonalStep from '../../components/students/enrollment/StudentPersonalStep';
+import ParentInformationStep from '../../components/students/enrollment/ParentInformationStep';
+import AcademicEnrollmentStep from '../../components/students/enrollment/AcademicEnrollmentStep';
+import EnrollmentReviewStep from '../../components/students/enrollment/EnrollmentReviewStep';
+import { StepHeader } from '../../components/students/enrollment/StepShell';
+import {
+  ENROLLMENT_STEPS, INITIAL_ENROLLMENT_FORM, validateStep, FIELD_TO_STEP,
+} from '../../components/students/enrollment/enrollmentConfig';
+import api from '../../utils/api';
+
+const EnrollStudent = () => {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [completed, setCompleted] = useState([]);
+  const [form, setForm] = useState(INITIAL_ENROLLMENT_FORM);
+  const [photo, setPhoto] = useState(null);
+  const [errors, setErrors] = useState({});
+
+  const [classes, setClasses] = useState([]);
+  const [classesLoading, setClassesLoading] = useState(true);
+  const [classesError, setClassesError] = useState('');
+
+  const [checking, setChecking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState(null);
+  const submittingRef = useRef(false);
+
+  const selectedClass = useMemo(() => classes.find((c) => c._id === form.class) || null, [classes, form.class]);
+
+  const dirty = useMemo(() => {
+    const base = INITIAL_ENROLLMENT_FORM();
+    return !!photo || Object.keys(base).some((k) => k !== 'enrollmentDate' && k !== 'status' && form[k] !== base[k]);
+  }, [form, photo]);
+
+  const fetchClasses = useCallback(async () => {
+    setClassesLoading(true);
+    setClassesError('');
+    try {
+      const res = await api.get('/api/classes');
+      setClasses((res.data.classes || []).filter((c) => c._id && c.status !== 'archived'));
+    } catch (err) {
+      setClassesError(err.response?.data?.message || 'Failed to load classes');
+    } finally {
+      setClassesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchClasses(); }, [fetchClasses]);
+
+  // Warn before closing/reloading with unsaved data
+  useEffect(() => {
+    if (!dirty || result) return undefined;
+    const handler = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty, result]);
+
+  const setField = useCallback((name, value) => {
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => (prev[name] ? { ...prev, [name]: '' } : prev));
+  }, []);
+
+  const handleChange = (e) => setField(e.target.name, e.target.value);
+
+  const handlePhoto = (file) => {
+    setPhoto(file);
+    setErrors((prev) => ({ ...prev, avatar: '' }));
+  };
+
+  const markCompleted = (i) => setCompleted((prev) => (prev.includes(i) ? prev : [...prev, i]));
+
+  /** Validate one step locally; returns true when valid. */
+  const runStepValidation = (i) => {
+    const e = validateStep(i, form, { photo, selectedClass });
+    setErrors((prev) => ({ ...prev, ...e }));
+    if (Object.keys(e).length) {
+      toast.error('Please fix the highlighted fields to continue');
+      return false;
+    }
+    return true;
+  };
+
+  /** Server-side uniqueness / capacity check before leaving the academic step. */
+  const checkAvailability = async () => {
+    setChecking(true);
+    try {
+      await api.get('/api/students/enroll/check', {
+        params: {
+          class: form.class,
+          sectionId: form.sectionId || undefined,
+          studentId: form.studentId.trim(),
+          rollNumber: form.rollNumber.trim(),
+          email: form.email.trim(),
+        },
+      });
+      return true;
+    } catch (err) {
+      const { field, message } = err.response?.data || {};
+      const msg = message || 'Could not verify enrollment details';
+      if (field && FIELD_TO_STEP[field] !== undefined) {
+        setErrors((prev) => ({ ...prev, [field]: msg }));
+        if (FIELD_TO_STEP[field] !== 2) setStep(FIELD_TO_STEP[field]);
+      }
+      toast.error(msg);
+      return false;
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const goNext = async () => {
+    if (!runStepValidation(step)) return;
+    if (step === 2 && !(await checkAvailability())) return;
+    markCompleted(step);
+    setStep((s) => Math.min(s + 1, ENROLLMENT_STEPS.length - 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goBack = () => setStep((s) => Math.max(s - 1, 0));
+
+  const goToStep = async (target) => {
+    if (target <= step) { setStep(target); return; }
+    // Moving forward via the stepper: every step in between must be valid
+    for (let i = step; i < target; i += 1) {
+      const e = validateStep(i, form, { photo, selectedClass });
+      if (Object.keys(e).length) {
+        setErrors((prev) => ({ ...prev, ...e }));
+        setStep(i);
+        toast.error('Complete this step before moving on');
+        return;
+      }
+      markCompleted(i);
+    }
+    setStep(target);
+  };
+
+  const buildFormData = () => {
+    const fd = new FormData();
+    Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'string' ? v.trim() : v));
+    fd.append('avatar', photo);
+    return fd;
+  };
+
+  const handleSubmit = async () => {
+    if (submittingRef.current) return;
+
+    // Re-validate everything
+    for (let i = 0; i < 3; i += 1) {
+      const e = validateStep(i, form, { photo, selectedClass });
+      if (Object.keys(e).length) {
+        setErrors((prev) => ({ ...prev, ...e }));
+        setStep(i);
+        toast.error('Some required information is missing');
+        return;
+      }
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    setProgress(0);
+    try {
+      const res = await api.post('/api/students/enroll', buildFormData(), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (ev) => {
+          if (ev.total) setProgress(Math.round((ev.loaded * 100) / ev.total));
+        },
+      });
+      setResult(res.data);
+      toast.success('Student enrolled successfully');
+    } catch (err) {
+      const data = err.response?.data;
+      const serverErrors = data?.errors && !Array.isArray(data.errors) ? data.errors : null;
+      if (serverErrors) {
+        setErrors((prev) => ({ ...prev, ...serverErrors }));
+        const firstField = Object.keys(serverErrors).find((f) => FIELD_TO_STEP[f] !== undefined);
+        if (firstField !== undefined) setStep(FIELD_TO_STEP[firstField]);
+      }
+      toast.error(data?.message || 'Enrollment failed. Please try again.');
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const resetWizard = () => {
+    setForm(INITIAL_ENROLLMENT_FORM());
+    setPhoto(null);
+    setErrors({});
+    setCompleted([]);
+    setStep(0);
+    setResult(null);
+    fetchClasses();
+  };
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(result.temporaryPassword);
+      toast.success('Password copied');
+    } catch {
+      toast.error('Could not copy. Select and copy it manually.');
+    }
+  };
+
+  const meta = ENROLLMENT_STEPS[step];
+  const isLast = step === ENROLLMENT_STEPS.length - 1;
+
+  if (result) {
+    const s = result.student;
+    return (
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="max-w-2xl mx-auto">
+        <div className="card p-6 sm:p-10 text-center">
+          <div className="mx-auto w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+            <FiCheckCircle className="text-3xl" />
+          </div>
+          <h1 className="mt-5 text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">Enrollment Complete</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {s?.user?.name} has been enrolled in {s?.class?.name}{s?.section ? ` — Section ${s.section}` : ''}.
+          </p>
+
+          <div className="mt-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111827]/60 p-4 text-left text-sm space-y-2">
+            <div className="flex justify-between gap-4"><span className="text-slate-500">Student ID</span><span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{s?.studentId}</span></div>
+            <div className="flex justify-between gap-4"><span className="text-slate-500">Login email</span><span className="font-semibold text-slate-900 dark:text-slate-100 break-all text-right">{s?.user?.email}</span></div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-500">Temporary password</span>
+              <span className="flex items-center gap-2">
+                <code className="font-mono font-semibold text-slate-900 dark:text-slate-100">{result.temporaryPassword}</code>
+                <button type="button" onClick={copyPassword} aria-label="Copy temporary password" className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"><FiCopy /></button>
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
+              {result.emailSent ? 'A welcome email with these credentials was sent to the student.' : 'The welcome email could not be sent — share these credentials with the student directly. This password is shown only once.'}
+            </p>
+          </div>
+
+          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <Button variant="primary" icon={FiUsers} onClick={() => navigate('/admin/students')}>View in Student Directory</Button>
+            <Button variant="secondary" icon={FiUserPlus} onClick={resetWizard}>Enroll Another Student</Button>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Enroll Student"
+        subtitle="Complete the steps below to admit a new student to your school."
+        breadcrumbs={[{ label: 'Students', to: '/admin/students' }, { label: 'Enroll Student' }]}
+      />
+
+      <EnrollmentStepper currentStep={step} completedSteps={completed} onStepClick={goToStep} disabled={submitting || checking} />
+
+      <div className="card p-5 sm:p-8">
+        <StepHeader index={step} total={ENROLLMENT_STEPS.length} icon={meta.icon} title={meta.title} description={meta.description} />
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.2 }}
+          >
+            {step === 0 && <StudentPersonalStep form={form} errors={errors} onChange={handleChange} photo={photo} onPhotoChange={handlePhoto} />}
+            {step === 1 && <ParentInformationStep form={form} errors={errors} onChange={handleChange} />}
+            {step === 2 && (
+              <AcademicEnrollmentStep
+                form={form} errors={errors} onChange={handleChange} setField={setField}
+                classes={classes} classesLoading={classesLoading} classesError={classesError}
+                onRetry={fetchClasses} selectedClass={selectedClass}
+              />
+            )}
+            {step === 3 && <EnrollmentReviewStep form={form} photo={photo} selectedClass={selectedClass} onEdit={goToStep} submitting={submitting} />}
+          </motion.div>
+        </AnimatePresence>
+
+        {submitting && (
+          <div className="mt-5" aria-live="polite">
+            <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+              <span>{progress < 100 ? 'Uploading photo and details…' : 'Creating student account…'}</span>
+              <span>{progress}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+            </div>
+          </div>
+        )}
+
+        <div className="mt-8 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+          <Button variant="secondary" icon={FiArrowLeft} onClick={goBack} disabled={step === 0 || submitting} className="w-full sm:w-auto">
+            Previous
+          </Button>
+          {isLast ? (
+            <Button variant="success" size="lg" icon={FiCheckCircle} onClick={handleSubmit} loading={submitting} className="w-full sm:w-auto">
+              Confirm & Enroll Student
+            </Button>
+          ) : (
+            <Button variant="primary" icon={FiArrowRight} iconPosition="right" onClick={goNext} loading={checking} className="w-full sm:w-auto">
+              Continue
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default EnrollStudent;

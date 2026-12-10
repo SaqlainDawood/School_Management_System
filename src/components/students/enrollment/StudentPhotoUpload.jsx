@@ -1,19 +1,18 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { FiCamera, FiUpload, FiTrash2, FiUser } from 'react-icons/fi';
 import { validatePhoto, PHOTO_TYPES } from './enrollmentConfig';
 
 const StudentPhotoUpload = ({ file, onChange, error, uploading = false, progress = 0 }) => {
   const inputRef = useRef(null);
-  const [preview, setPreview] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [localError, setLocalError] = useState('');
 
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
+
   useEffect(() => {
-    if (!file) { setPreview(''); return undefined; }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (!preview) return undefined;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
 
   const pick = (selected) => {
     if (!selected) return;
@@ -33,6 +32,8 @@ const StudentPhotoUpload = ({ file, onChange, error, uploading = false, progress
         onDrop={(e) => { e.preventDefault(); setDragOver(false); pick(e.dataTransfer.files?.[0]); }}
         onClick={() => !uploading && inputRef.current?.click()}
         role="button" tabIndex={0}
+        data-field="avatar"
+        aria-invalid={!!shownError}
         aria-label="Upload student photo"
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click(); } }}
         className={`relative flex-shrink-0 w-32 h-32 sm:w-36 sm:h-36 rounded-full overflow-hidden cursor-pointer

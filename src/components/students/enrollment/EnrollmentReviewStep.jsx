@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { FiEdit2, FiUser } from 'react-icons/fi';
-import { formatDate } from '../../../utils/helpers';
+import { formatDate, formatAddress } from '../../../utils/helpers';
 
 const Row = ({ label, value }) => (
   <div className="min-w-0">
@@ -23,13 +23,13 @@ const Block = ({ title, onEdit, children, disabled }) => (
 );
 
 const EnrollmentReviewStep = ({ form, photo, selectedClass, onEdit, submitting }) => {
-  const [preview, setPreview] = useState('');
+  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : ''), [photo]);
   useEffect(() => {
-    if (!photo) { setPreview(''); return undefined; }
-    const url = URL.createObjectURL(photo);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
+    if (!preview) return undefined;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const addressDisplay = typeof form.address === 'object' ? formatAddress(form.address) : form.address;
 
   const section = (selectedClass?.sections || []).find((s) => s._id === form.sectionId);
   const grid = 'grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5';
@@ -50,7 +50,7 @@ const EnrollmentReviewStep = ({ form, photo, selectedClass, onEdit, submitting }
             <Row label="Blood Group" value={form.bloodGroup} />
             <Row label="Religion" value={form.religion} />
             <Row label="Nationality" value={form.nationality} />
-            <div className="sm:col-span-2"><Row label="Address" value={form.address} /></div>
+            <div className="sm:col-span-2"><Row label="Address" value={addressDisplay} /></div>
           </dl>
         </div>
       </Block>

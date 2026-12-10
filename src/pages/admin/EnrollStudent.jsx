@@ -41,8 +41,7 @@ const EnrollStudent = () => {
     return !!photo || Object.keys(base).some((k) => k !== 'enrollmentDate' && k !== 'status' && form[k] !== base[k]);
   }, [form, photo]);
 
-  const fetchClasses = useCallback(async () => {
-    setClassesLoading(true);
+  const loadClasses = useCallback(async () => {
     setClassesError('');
     try {
       const res = await api.get('/api/classes');
@@ -54,7 +53,27 @@ const EnrollStudent = () => {
     }
   }, []);
 
-  useEffect(() => { fetchClasses(); }, [fetchClasses]);
+  const retryClasses = useCallback(() => {
+    setClassesLoading(true);
+    loadClasses();
+  }, [loadClasses]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/api/classes')
+      .then((res) => {
+        if (!active) return;
+        setClasses((res.data.classes || []).filter((c) => c._id && c.status !== 'archived'));
+      })
+      .catch((err) => {
+        if (!active) return;
+        setClassesError(err.response?.data?.message || 'Failed to load classes');
+      })
+      .finally(() => {
+        if (active) setClassesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   // Warn before closing/reloading with unsaved data
   useEffect(() => {
@@ -78,12 +97,28 @@ const EnrollStudent = () => {
 
   const markCompleted = (i) => setCompleted((prev) => (prev.includes(i) ? prev : [...prev, i]));
 
+  const focusFirstError = useCallback((errorMap) => {
+    const firstKey = Object.keys(errorMap || {})[0];
+    if (!firstKey) return;
+    requestAnimationFrame(() => {
+      const target =
+        document.querySelector(`[name="${firstKey}"]`) ||
+        document.querySelector(`[data-field="${firstKey}"]`) ||
+        document.querySelector('[aria-invalid="true"]');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus?.({ preventScroll: true });
+      }
+    });
+  }, []);
+
   /** Validate one step locally; returns true when valid. */
   const runStepValidation = (i) => {
     const e = validateStep(i, form, { photo, selectedClass });
     setErrors((prev) => ({ ...prev, ...e }));
     if (Object.keys(e).length) {
       toast.error('Please fix the highlighted fields to continue');
+      focusFirstError(e);
       return false;
     }
     return true;
@@ -109,6 +144,7 @@ const EnrollStudent = () => {
       if (field && FIELD_TO_STEP[field] !== undefined) {
         setErrors((prev) => ({ ...prev, [field]: msg }));
         if (FIELD_TO_STEP[field] !== 2) setStep(FIELD_TO_STEP[field]);
+        focusFirstError({ [field]: msg });
       }
       toast.error(msg);
       return false;
@@ -136,6 +172,7 @@ const EnrollStudent = () => {
         setErrors((prev) => ({ ...prev, ...e }));
         setStep(i);
         toast.error('Complete this step before moving on');
+        focusFirstError(e);
         return;
       }
       markCompleted(i);
@@ -146,7 +183,7 @@ const EnrollStudent = () => {
   const buildFormData = () => {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'string' ? v.trim() : v));
-    fd.append('avatar', photo);
+    if (photo) fd.append('avatar', photo);
     return fd;
   };
 
@@ -160,6 +197,7 @@ const EnrollStudent = () => {
         setErrors((prev) => ({ ...prev, ...e }));
         setStep(i);
         toast.error('Some required information is missing');
+        focusFirstError(e);
         return;
       }
     }
@@ -183,6 +221,7 @@ const EnrollStudent = () => {
         setErrors((prev) => ({ ...prev, ...serverErrors }));
         const firstField = Object.keys(serverErrors).find((f) => FIELD_TO_STEP[f] !== undefined);
         if (firstField !== undefined) setStep(FIELD_TO_STEP[firstField]);
+        focusFirstError(serverErrors);
       }
       toast.error(data?.message || 'Enrollment failed. Please try again.');
     } finally {
@@ -198,7 +237,7 @@ const EnrollStudent = () => {
     setCompleted([]);
     setStep(0);
     setResult(null);
-    fetchClasses();
+    retryClasses();
   };
 
   const copyPassword = async () => {
@@ -277,7 +316,7 @@ const EnrollStudent = () => {
               <AcademicEnrollmentStep
                 form={form} errors={errors} onChange={handleChange} setField={setField}
                 classes={classes} classesLoading={classesLoading} classesError={classesError}
-                onRetry={fetchClasses} selectedClass={selectedClass}
+                onRetry={retryClasses} selectedClass={selectedClass}
               />
             )}
             {step === 3 && <EnrollmentReviewStep form={form} photo={photo} selectedClass={selectedClass} onEdit={goToStep} submitting={submitting} />}

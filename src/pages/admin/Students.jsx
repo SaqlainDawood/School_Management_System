@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiUserPlus, FiEdit2, FiTrash2, FiEye, FiUsers, FiLayers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
@@ -16,6 +17,7 @@ import { getStatusLabel, formatAddress, formatDate } from '../../utils/helpers';
 import { STUDENT_STATUS, GENDER_OPTIONS } from '../../utils/constants';
 
 const Students = () => {
+  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -109,27 +111,7 @@ const Students = () => {
   };
 
   const handleAddStudent = () => {
-    setEditingStudent(null);
-    setFormData({
-      name: '',
-      email: '',
-      studentId: '',
-      rollNumber: '',
-      class: '',
-      section: '',
-      dateOfBirth: '',
-      gender: '',
-      phone: '',
-      address: '',
-      status: 'active',
-      fatherName: '',
-      fatherPhone: '',
-      fatherOccupation: '',
-      fatherCnic: '',
-      motherName: '',
-      motherPhone: '',
-    });
-    setShowModal(true);
+    navigate('/admin/student-enrollment');
   };
 
   const handleEditStudent = (student) => {
@@ -233,7 +215,7 @@ const Students = () => {
         title="Student Directory"
         subtitle="Manage and monitor enrolled students across all institutional cohorts"
         breadcrumbs={[
-          { label: 'Dashboard', path: '/admin/dashboard' },
+          { label: 'Dashboard', to: '/admin/dashboard' },
           { label: 'Students' },
         ]}
         actions={
@@ -491,9 +473,17 @@ const Students = () => {
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
-                  {viewingStudent.user?.name?.charAt(0)?.toUpperCase() || 'S'}
-                </div>
+                {viewingStudent.user?.avatar?.startsWith('http') ? (
+                  <img
+                    src={viewingStudent.user.avatar}
+                    alt={viewingStudent.user?.name || 'Student'}
+                    className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+                    {viewingStudent.user?.name?.charAt(0)?.toUpperCase() || 'S'}
+                  </div>
+                )}
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     {viewingStudent.user?.name || '—'}

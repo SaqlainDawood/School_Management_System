@@ -42,9 +42,10 @@ const NAV_CONFIG = {
           icon: FiUsers,
           label: 'Students',
           basePath: '/admin/students',
+          matchPaths: ['/admin/students', '/admin/student-enrollment'],
           children: [
             { to: '/admin/students', icon: FiUsers, label: 'Student Directory', end: true },
-            { to: '/admin/students/enroll', icon: FiUserPlus, label: 'Enroll Student' },
+            { to: '/admin/student-enrollment', icon: FiUserPlus, label: 'Student Enrollment' },
           ],
         },
         { to: '/admin/teachers', icon: FiUser, label: 'Teachers' },
@@ -198,21 +199,24 @@ const NavItem = ({ to, icon: Icon, label, collapsed, end }) => (
 
 // ─── NavGroup (expandable) ───────────────────────────────────────────────────
 
-const NavGroup = ({ icon: Icon, label, basePath, children, collapsed }) => {
+const NavGroup = ({ icon: Icon, label, basePath, matchPaths, items, collapsed }) => {
   const { pathname } = useLocation();
-  const inside = pathname === basePath || pathname.startsWith(`${basePath}/`);
+  const paths = matchPaths || [basePath];
+  const inside = paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const [open, setOpen] = useState(inside);
+  const [prevInside, setPrevInside] = useState(inside);
 
   // Auto-expand when navigating into the group
-  useEffect(() => {
+  if (inside !== prevInside) {
+    setPrevInside(inside);
     if (inside) setOpen(true);
-  }, [inside]);
+  }
 
   // Collapsed sidebar: show each child as an icon-only link
   if (collapsed) {
     return (
       <ul className="space-y-0.5">
-        {children.map((c) => (
+        {items.map((c) => (
           <li key={c.to}>
             <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed />
           </li>
@@ -237,7 +241,7 @@ const NavGroup = ({ icon: Icon, label, basePath, children, collapsed }) => {
       </button>
       {open && (
         <ul id={`nav-group-${label}`} className="mt-0.5 ml-4 pl-2 border-l border-white/10 space-y-0.5">
-          {children.map((c) => (
+          {items.map((c) => (
             <li key={c.to}>
               <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed={false} />
             </li>
@@ -363,7 +367,8 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
                       icon={item.icon}
                       label={item.label}
                       basePath={item.basePath}
-                      children={item.children}
+                      matchPaths={item.matchPaths}
+                      items={item.children}
                       collapsed={collapsed && !isDrawer}
                     />
                   ) : (

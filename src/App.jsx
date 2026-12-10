@@ -180,7 +180,8 @@ const App = () => {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="students" element={<Students />} />
-          <Route path="students/enroll" element={<EnrollStudent />} />
+          <Route path="student-enrollment" element={<EnrollStudent />} />
+          <Route path="students/enroll" element={<Navigate to="/admin/student-enrollment" replace />} />
           <Route path="teachers" element={<Teachers />} />
           <Route path="classes" element={<Classes />} />
           <Route path="subjects" element={<Subjects />} />

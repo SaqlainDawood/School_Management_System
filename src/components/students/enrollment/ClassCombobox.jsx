@@ -6,12 +6,18 @@ const ClassCombobox = ({ classes, value, onChange, error, loading, disabled }) =
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
   const listId = useId();
+  const buttonId = useId();
   const selected = classes.find((c) => c._id === value);
 
   useEffect(() => {
     const close = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -29,12 +35,18 @@ const ClassCombobox = ({ classes, value, onChange, error, loading, disabled }) =
 
   return (
     <div className="mb-4" ref={wrapRef}>
-      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+      <label
+        htmlFor={buttonId}
+        className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5"
+      >
         Academic Class <span className="text-rose-500 ml-1">*</span>
       </label>
       <div className="relative">
         <button
+          id={buttonId}
           type="button" disabled={disabled || loading}
+          data-field="class"
+          aria-invalid={!!error}
           onClick={() => setOpen((o) => !o)}
           aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
           className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm text-left bg-white dark:bg-[#111827] transition-all outline-none

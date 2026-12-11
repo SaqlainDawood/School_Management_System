@@ -48,6 +48,7 @@ import Classes from './pages/admin/Classes';
 import Subjects from './pages/admin/Subjects';
 import AdminAttendance from './pages/admin/Attendance';
 import Exams from './pages/admin/Exams';
+import AdminExamPapers from './pages/admin/ExamPapers';
 import Results from './pages/admin/Results';
 import Fees from './pages/admin/Fees';
 import Timetable from './pages/admin/Timetable';
@@ -64,6 +65,7 @@ import TeacherResults from './pages/teacher/Results';
 import TeacherClasses from './pages/teacher/Classes';
 import TeacherProfile from './pages/teacher/Profile';
 import TeacherTimetable from './pages/teacher/Timetable';
+import TeacherExamPapers from './pages/teacher/ExamPapers';
 
 // Student Pages
 import StudentDashboard from './pages/student/Dashboard';
@@ -187,6 +189,7 @@ const App = () => {
           <Route path="subjects" element={<Subjects />} />
           <Route path="attendance" element={<AdminAttendance />} />
           <Route path="exams" element={<Exams />} />
+          <Route path="exams/papers" element={<AdminExamPapers />} />
           <Route path="results" element={<Results />} />
           <Route path="fees" element={<Fees />} />
           <Route path="timetable" element={<Timetable />} />
@@ -211,6 +214,7 @@ const App = () => {
           <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="attendance" element={<TeacherAttendance />} />
           <Route path="assignments" element={<TeacherAssignments />} />
+          <Route path="exam-papers" element={<TeacherExamPapers />} />
           <Route path="results" element={<TeacherResults />} />
           <Route path="classes" element={<TeacherClasses />} />
           <Route path="profile" element={<TeacherProfile />} />

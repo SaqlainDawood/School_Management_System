@@ -1,12 +1,30 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 // Layouts
 import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
+import PublicLayout from './layouts/PublicLayout';
+
+// Lazy-loaded Public School Website Pages
+const HomePage = lazy(() => import('./pages/public/HomePage'));
+const AboutPage = lazy(() => import('./pages/public/AboutPage'));
+const AcademicsPage = lazy(() => import('./pages/public/AcademicsPage'));
+const AcademicProgramDetailsPage = lazy(() => import('./pages/public/AcademicProgramDetailsPage'));
+const AdmissionsPage = lazy(() => import('./pages/public/AdmissionsPage'));
+const CampusLifePage = lazy(() => import('./pages/public/CampusLifePage'));
+const FacilitiesPage = lazy(() => import('./pages/public/FacilitiesPage'));
+const FacultyPage = lazy(() => import('./pages/public/FacultyPage'));
+const NewsEventsPage = lazy(() => import('./pages/public/NewsEventsPage'));
+const EventDetailsPage = lazy(() => import('./pages/public/EventDetailsPage'));
+const GalleryPage = lazy(() => import('./pages/public/GalleryPage'));
+const FaqPage = lazy(() => import('./pages/public/FaqPage'));
+const ContactPage = lazy(() => import('./pages/public/ContactPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/public/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('./pages/public/TermsOfServicePage'));
+const PublicNotFoundPage = lazy(() => import('./pages/public/PublicNotFoundPage'));
 
 // Auth Pages
 import Login from './pages/auth/Login';
@@ -24,11 +42,14 @@ import Settings from './pages/superadmin/Settings';
 // Admin Pages
 import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
+import EnrollStudent from './pages/admin/EnrollStudent';
+import CreateTeacher from './pages/admin/CreateTeacher';
 import Teachers from './pages/admin/Teachers';
 import Classes from './pages/admin/Classes';
 import Subjects from './pages/admin/Subjects';
 import AdminAttendance from './pages/admin/Attendance';
 import Exams from './pages/admin/Exams';
+import AdminExamPapers from './pages/admin/ExamPapers';
 import Results from './pages/admin/Results';
 import Fees from './pages/admin/Fees';
 import Timetable from './pages/admin/Timetable';
@@ -44,7 +65,8 @@ import TeacherAssignments from './pages/teacher/Assignments';
 import TeacherResults from './pages/teacher/Results';
 import TeacherClasses from './pages/teacher/Classes';
 import TeacherProfile from './pages/teacher/Profile';
-
+import TeacherTimetable from './pages/teacher/Timetable';
+import TeacherExamPapers from './pages/teacher/ExamPapers';
 // Student Pages
 import StudentDashboard from './pages/student/Dashboard';
 import StudentProfile from './pages/student/Profile';
@@ -74,7 +96,6 @@ import ExaminationResults from './pages/examination/Results';
 import DateSheets from './pages/examination/DateSheets';
 
 // Common Pages
-import NotFound from './pages/common/NotFound';
 import Unauthorized from './pages/common/Unauthorized';
 import Profile from './pages/common/Profile';
 
@@ -82,30 +103,6 @@ import Profile from './pages/common/Profile';
 import ProtectedRoute from './components/common/ProtectedRoute';
 
 const App = () => {
-  const { user } = useAuth();
-
-  const getDefaultRoute = () => {
-    if (!user) return '/login';
-    switch (user.role) {
-      case 'superadmin':
-        return '/superadmin/dashboard';
-      case 'admin':
-        return '/admin/dashboard';
-      case 'teacher':
-        return '/teacher/dashboard';
-      case 'student':
-        return '/student/dashboard';
-      case 'parent':
-        return '/parent/dashboard';
-      case 'coordinator':
-        return '/coordinator/dashboard';
-      case 'examination':
-        return '/examination/dashboard';
-      default:
-        return '/login';
-    }
-  };
-
   return (
     <>
       <ToastContainer
@@ -121,8 +118,34 @@ const App = () => {
         theme="colored"
       />
 
-      <Routes>
-        {/* Auth Routes */}
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#070D19]">
+            <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+        }
+      >
+        <Routes>
+          {/* Public School Website Routes */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/academics" element={<AcademicsPage />} />
+            <Route path="/academics/:slug" element={<AcademicProgramDetailsPage />} />
+            <Route path="/admissions" element={<AdmissionsPage />} />
+            <Route path="/campus-life" element={<CampusLifePage />} />
+            <Route path="/facilities" element={<FacilitiesPage />} />
+            <Route path="/faculty" element={<FacultyPage />} />
+            <Route path="/news" element={<NewsEventsPage />} />
+            <Route path="/news/:id" element={<EventDetailsPage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+          </Route>
+
+          {/* Auth Routes */}
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -159,11 +182,15 @@ const App = () => {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="students" element={<Students />} />
+          <Route path="student-enrollment" element={<EnrollStudent />} />
+          <Route path="students/enroll" element={<Navigate to="/admin/student-enrollment" replace />} />
           <Route path="teachers" element={<Teachers />} />
+          <Route path="teachers/create" element={<CreateTeacher />} />
           <Route path="classes" element={<Classes />} />
           <Route path="subjects" element={<Subjects />} />
           <Route path="attendance" element={<AdminAttendance />} />
           <Route path="exams" element={<Exams />} />
+          <Route path="exams/papers" element={<AdminExamPapers />} />
           <Route path="results" element={<Results />} />
           <Route path="fees" element={<Fees />} />
           <Route path="timetable" element={<Timetable />} />
@@ -187,6 +214,7 @@ const App = () => {
           <Route path="dashboard" element={<TeacherDashboard />} />
           <Route path="attendance" element={<TeacherAttendance />} />
           <Route path="assignments" element={<TeacherAssignments />} />
+          <Route path="exam-papers" element={<TeacherExamPapers />} />
           <Route path="results" element={<TeacherResults />} />
           <Route path="classes" element={<TeacherClasses />} />
           <Route path="profile" element={<TeacherProfile />} />
@@ -261,7 +289,6 @@ const App = () => {
         </Route>
 
         {/* Common Routes */}
-        <Route path="/" element={<Navigate to={getDefaultRoute()} replace />} />
         <Route
           path="/profile"
           element={
@@ -273,8 +300,11 @@ const App = () => {
           <Route index element={<Profile />} />
         </Route>
         <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="*" element={<NotFound />} />
+        <Route element={<PublicLayout />}>
+          <Route path="*" element={<PublicNotFoundPage />} />
+        </Route>
       </Routes>
+      </Suspense>
     </>
   );
 };

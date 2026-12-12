@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   FiHome,
   FiUsers,
@@ -21,6 +21,8 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiX,
+  FiChevronDown,
+  FiUserPlus,
 } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES, ROLE_LABELS } from '../../utils/constants';
@@ -36,8 +38,25 @@ const NAV_CONFIG = {
     {
       group: 'People',
       items: [
-        { to: '/admin/students', icon: FiUsers, label: 'Students' },
-        { to: '/admin/teachers', icon: FiUser, label: 'Teachers' },
+        {
+          icon: FiUsers,
+          label: 'Students',
+          basePath: '/admin/students',
+          matchPaths: ['/admin/students', '/admin/student-enrollment'],
+          children: [
+            { to: '/admin/students', icon: FiUsers, label: 'Student Directory', end: true },
+            { to: '/admin/student-enrollment', icon: FiUserPlus, label: 'Student Enrollment' },
+          ],
+        },
+        {
+          icon: FiUser,
+          label: 'Teachers',
+          basePath: '/admin/teachers',
+          children: [
+            { to: '/admin/teachers', icon: FiUsers, label: 'Teacher Directory', end: true },
+            { to: '/admin/teachers/create', icon: FiUserPlus, label: 'Add Teacher' },
+          ],
+        },
       ],
     },
     {
@@ -45,7 +64,16 @@ const NAV_CONFIG = {
       items: [
         { to: '/admin/classes', icon: FiLayers, label: 'Classes' },
         { to: '/admin/subjects', icon: FiBook, label: 'Subjects' },
-        { to: '/admin/exams', icon: FiAward, label: 'Exams' },
+        {
+          icon: FiAward,
+          label: 'Exams',
+          basePath: '/admin/exams',
+          matchPaths: ['/admin/exams', '/admin/exams/papers'],
+          children: [
+            { to: '/admin/exams', icon: FiAward, label: 'Exam Schedule', end: true },
+            { to: '/admin/exams/papers', icon: FiFileText, label: 'Exam Papers' },
+          ],
+        },
         { to: '/admin/results', icon: FiBarChart2, label: 'Results' },
         { to: '/admin/attendance', icon: FiClock, label: 'Attendance' },
       ],
@@ -80,6 +108,7 @@ const NAV_CONFIG = {
         { to: '/teacher/classes', icon: FiLayers, label: 'My Classes' },
         { to: '/teacher/attendance', icon: FiClock, label: 'Attendance' },
         { to: '/teacher/assignments', icon: FiFileText, label: 'Assignments' },
+        { to: '/teacher/exam-papers', icon: FiBookOpen, label: 'Exam Papers' },
         { to: '/teacher/results', icon: FiBarChart2, label: 'Results' },
         { to: '/teacher/profile', icon: FiUser, label: 'Profile' },
       ],
@@ -96,7 +125,7 @@ const NAV_CONFIG = {
         { to: '/student/results', icon: FiBarChart2, label: 'Results' },
         { to: '/student/fees', icon: FiDollarSign, label: 'Fees' },
         { to: '/student/assignments', icon: FiFileText, label: 'Assignments' },
-        { to: '/student/timetable', icon: FiCalendar, label: 'Timetable' },
+        { to: '/student/timetable', icon: FiCalendar, label: 'My Timetable' },
       ],
     },
   ],
@@ -166,9 +195,10 @@ const ROLE_BADGE_COLOR = {
 
 // ─── NavItem ─────────────────────────────────────────────────────────────────
 
-const NavItem = ({ to, icon: Icon, label, collapsed }) => (
+const NavItem = ({ to, icon: Icon, label, collapsed, end }) => (
   <NavLink
     to={to}
+    end={end}
     className={({ isActive }) =>
       `relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group
        ${isActive
@@ -183,6 +213,61 @@ const NavItem = ({ to, icon: Icon, label, collapsed }) => (
     {!collapsed && <span className="truncate">{label}</span>}
   </NavLink>
 );
+
+// ─── NavGroup (expandable) ───────────────────────────────────────────────────
+
+const NavGroup = ({ icon: Icon, label, basePath, matchPaths, items, collapsed }) => {
+  const { pathname } = useLocation();
+  const paths = matchPaths || [basePath];
+  const inside = paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const [open, setOpen] = useState(inside);
+  const [prevInside, setPrevInside] = useState(inside);
+
+  // Auto-expand when navigating into the group
+  if (inside !== prevInside) {
+    setPrevInside(inside);
+    if (inside) setOpen(true);
+  }
+
+  // Collapsed sidebar: show each child as an icon-only link
+  if (collapsed) {
+    return (
+      <ul className="space-y-0.5">
+        {items.map((c) => (
+          <li key={c.to}>
+            <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={`nav-group-${label}`}
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 border-l-2
+          ${inside && !open ? 'text-indigo-300 border-indigo-400 bg-indigo-600/10' : 'text-slate-400 hover:text-slate-100 hover:bg-white/5 border-transparent'}`}
+      >
+        <Icon className="flex-shrink-0 w-[18px] h-[18px]" />
+        <span className="truncate flex-1 text-left">{label}</span>
+        <FiChevronDown className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <ul id={`nav-group-${label}`} className="mt-0.5 ml-4 pl-2 border-l border-white/10 space-y-0.5">
+          {items.map((c) => (
+            <li key={c.to}>
+              <NavItem to={c.to} icon={c.icon} label={c.label} end={c.end} collapsed={false} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
@@ -293,13 +378,24 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavItem
-                    to={item.to}
-                    icon={item.icon}
-                    label={item.label}
-                    collapsed={collapsed && !isDrawer}
-                  />
+                <li key={item.to || item.label}>
+                  {item.children ? (
+                    <NavGroup
+                      icon={item.icon}
+                      label={item.label}
+                      basePath={item.basePath}
+                      matchPaths={item.matchPaths}
+                      items={item.children}
+                      collapsed={collapsed && !isDrawer}
+                    />
+                  ) : (
+                    <NavItem
+                      to={item.to}
+                      icon={item.icon}
+                      label={item.label}
+                      collapsed={collapsed && !isDrawer}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

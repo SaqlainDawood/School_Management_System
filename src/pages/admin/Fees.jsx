@@ -1,15 +1,17 @@
 // frontend/src/pages/admin/Fees.jsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   FiPlus,
   FiTrash2,
   FiDollarSign,
   FiClock,
   FiEye,
+  FiPrinter,
   FiDownload,
-  FiTrendingUp,
   FiAlertCircle,
   FiCheckCircle,
+  FiSearch,
+  FiLayers,
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
@@ -36,11 +38,14 @@ const Fees = () => {
   const [loading, setLoading] = useState(true);
   const [formLoading, setFormLoading] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [voucherAutoPrint, setVoucherAutoPrint] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedFee, setSelectedFee] = useState(null);
   const [selectedVoucherFee, setSelectedVoucherFee] = useState(null);
   const [filters, setFilters] = useState({ status: '', feeType: '' });
+  const [selectedClass, setSelectedClass] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -51,12 +56,7 @@ const Fees = () => {
     remarks: '',
   });
 
-  useEffect(() => {
-    fetchFees();
-    fetchClasses();
-  }, [filters]);
-
-  const fetchFees = async () => {
+  const fetchFees = useCallback(async () => {
     setLoading(true);
     try {
       const response = await api.get('/api/fees', { params: filters });
@@ -67,23 +67,29 @@ const Fees = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters]);
 
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     try {
       const response = await api.get('/api/classes');
-      setClasses(response.data.classes || []);
+      setClasses(response.data?.classes || []);
     } catch (err) {
       console.error('Error fetching classes:', err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchFees();
+    fetchClasses();
+  }, [fetchFees, fetchClasses]);
 
   const handleAddFee = () => {
     setShowAddModal(true);
   };
 
-  const handleViewVoucher = (fee) => {
+  const handleViewVoucher = (fee, autoPrint = false) => {
     setSelectedVoucherFee(fee);
+    setVoucherAutoPrint(autoPrint);
     setShowVoucherModal(true);
   };
 
@@ -197,13 +203,97 @@ const Fees = () => {
     }
   };
 
-  // Derive genuine KPIs strictly from live fees state
+  const getFeeClassInfo = useCallback(
+    (fee) => {
+      const cls = fee?.student?.class;
+      if (cls && typeof cls === 'object') {
+        const id = cls._id || cls.name || 'unassigned';
+        const name = cls.name || 'Unassigned Class';
+        return { id: String(id), name };
+      }
+      if (typeof cls === 'string' && cls.trim()) {
+        const matched = classes.find((c) => c._id === cls);
+        return {
+          id: cls,
+          name: matched?.name || cls,
+        };
+      }
+      return { id: 'unassigned', name: 'Unassigned Class' };
+    },
+    [classes]
+  );
+
+  const classOptions = useMemo(() => {
+    const map = new Map();
+    classes.forEach((c) => {
+      if (c?._id) map.set(String(c._id), c.name || 'Class');
+    });
+    fees.forEach((f) => {
+      const info = getFeeClassInfo(f);
+      if (info.id !== 'unassigned' && !map.has(info.id)) {
+        map.set(info.id, info.name);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [classes, fees, getFeeClassInfo]);
+
+  const filteredFees = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return fees.filter((fee) => {
+      if (selectedClass) {
+        const { id } = getFeeClassInfo(fee);
+        if (id !== selectedClass) return false;
+      }
+      if (q) {
+        const studentName = (fee.student?.user?.name || '').toLowerCase();
+        const roll = (fee.student?.rollNumber || '').toLowerCase();
+        const studentId = (fee.student?.studentId || '').toLowerCase();
+        const voucherRef = (
+          fee.voucherNumber ||
+          fee.receiptNumber ||
+          fee._id ||
+          ''
+        ).toLowerCase();
+        if (
+          !studentName.includes(q) &&
+          !roll.includes(q) &&
+          !studentId.includes(q) &&
+          !voucherRef.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [fees, selectedClass, searchQuery, getFeeClassInfo]);
+
+  const groupedFees = useMemo(() => {
+    const groups = new Map();
+    filteredFees.forEach((fee) => {
+      const { id, name } = getFeeClassInfo(fee);
+      if (!groups.has(id)) {
+        groups.set(id, { id, name, items: [], totalAmount: 0 });
+      }
+      const g = groups.get(id);
+      g.items.push(fee);
+      g.totalAmount += Number(fee.amount) || 0;
+    });
+    return Array.from(groups.values()).sort((a, b) => {
+      if (a.id === 'unassigned') return 1;
+      if (b.id === 'unassigned') return -1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
+  }, [filteredFees, getFeeClassInfo]);
+
+  // Derive genuine KPIs strictly from active filtered fees state
   const metrics = useMemo(() => {
     let totalInvoiced = 0;
     let totalCollected = 0;
     let totalPending = 0;
 
-    fees.forEach((f) => {
+    filteredFees.forEach((f) => {
       const amt = Number(f.amount) || 0;
       const rem = Number(f.remainingAmount) || 0;
       totalInvoiced += amt;
@@ -218,7 +308,7 @@ const Fees = () => {
     });
 
     return { totalInvoiced, totalCollected, totalPending };
-  }, [fees]);
+  }, [filteredFees]);
 
   const getStatusVariant = (status) => {
     switch (status) {
@@ -301,11 +391,40 @@ const Fees = () => {
 
       <div className="card overflow-hidden">
         {/* Filter Controls */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-wrap gap-3">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <FiSearch className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search student, roll no, or voucher..."
+              aria-label="Search fee records"
+              className="input-field text-xs py-2 pl-9 w-full"
+            />
+          </div>
+
           <div className="w-48">
+            <select
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              aria-label="Filter by class"
+              className="select-field text-xs py-2 w-full"
+            >
+              <option value="">All Classes (Grouped)</option>
+              {classOptions.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="w-44">
             <select
               value={filters.status}
               onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+              aria-label="Filter by payment status"
               className="select-field text-xs py-2 w-full"
             >
               <option value="">All Payment Statuses</option>
@@ -316,10 +435,11 @@ const Fees = () => {
             </select>
           </div>
 
-          <div className="w-48">
+          <div className="w-44">
             <select
               value={filters.feeType}
               onChange={(e) => setFilters({ ...filters, feeType: e.target.value })}
+              aria-label="Filter by fee type"
               className="select-field text-xs py-2 w-full"
             >
               <option value="">All Fee Types</option>
@@ -333,18 +453,27 @@ const Fees = () => {
             </select>
           </div>
 
-          {(filters.status || filters.feeType) && (
+          {(filters.status || filters.feeType || selectedClass || searchQuery) && (
             <button
-              onClick={() => setFilters({ status: '', feeType: '' })}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline self-center font-medium"
+              type="button"
+              onClick={() => {
+                setFilters({ status: '', feeType: '' });
+                setSelectedClass('');
+                setSearchQuery('');
+              }}
+              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
             >
               Clear filters
             </button>
           )}
+
+          <div className="ml-auto text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Showing {filteredFees.length} {filteredFees.length === 1 ? 'voucher' : 'vouchers'}
+          </div>
         </div>
 
-        {/* Fees Ledger Table */}
-        {fees.length === 0 ? (
+        {/* Fees Ledger Table (Class-wise grouped when All Classes selected) */}
+        {filteredFees.length === 0 ? (
           <div className="p-8">
             <EmptyState
               icon={FiDollarSign}
@@ -355,109 +484,150 @@ const Fees = () => {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  <th className="px-5 py-3">Student Name</th>
-                  <th className="px-4 py-3">Fee Type</th>
-                  <th className="px-4 py-3">Amount Invoiced</th>
-                  <th className="px-4 py-3">Payment Due</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
-                {fees.map((fee) => {
-                  const initial = fee.student?.user?.name?.charAt(0) || 'S';
-                  return (
-                    <tr
-                      key={fee._id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 flex items-center justify-center font-bold text-xs shadow-sm">
-                            {initial}
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 dark:text-white">
-                              {fee.student?.user?.name || 'Unknown Student'}
-                            </p>
-                            <p className="text-[11px] text-slate-400">
-                              Roll: {fee.student?.rollNumber || '—'}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="capitalize font-medium text-slate-700 dark:text-slate-300">
-                          {fee.feeType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap font-mono">
-                        <div className="font-bold text-slate-900 dark:text-white">
-                          {formatCurrency(fee.amount)}
-                        </div>
-                        {fee.remainingAmount > 0 && (
-                          <div className="text-[11px] text-rose-500 font-medium">
-                            Bal: {formatCurrency(fee.remainingAmount)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-400">
-                        <div className="flex items-center gap-1.5 font-medium">
-                          <FiClock className="text-slate-400 text-xs" />
-                          {formatDate(fee.dueDate)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <StatusBadge
-                          variant={getStatusVariant(fee.status)}
-                          dot
-                        >
-                          {getStatusLabel(fee.status)}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleViewVoucher(fee)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Inspect Voucher"
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {groupedFees.map((group) => (
+              <div key={group.id}>
+                {!selectedClass && (
+                  <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FiLayers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                        {group.name}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
+                        {group.items.length} {group.items.length === 1 ? 'voucher' : 'vouchers'}
+                      </span>
+                    </div>
+                    <span className="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
+                      Loaded Invoiced Subtotal: {formatCurrency(group.totalAmount)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="px-5 py-3">Student Name</th>
+                        <th className="px-4 py-3">Class</th>
+                        <th className="px-4 py-3">Fee Type</th>
+                        <th className="px-4 py-3">Amount Invoiced</th>
+                        <th className="px-4 py-3">Payment Due</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-5 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                      {group.items.map((fee) => {
+                        const initial = fee.student?.user?.name?.charAt(0) || 'S';
+                        const classInfo = getFeeClassInfo(fee);
+                        return (
+                          <tr
+                            key={fee._id}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                           >
-                            <FiEye className="text-sm" />
-                          </button>
-                          <button
-                            onClick={() => handleDownloadPDF(fee)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Download Official PDF"
-                          >
-                            <FiDownload className="text-sm" />
-                          </button>
-                          {fee.status !== 'paid' && (
-                            <button
-                              onClick={() => handlePayFee(fee)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors font-semibold flex items-center gap-1"
-                              title="Record Payment"
-                            >
-                              <FiDollarSign className="text-sm" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => setDeleteTargetId(fee._id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Delete Fee Record"
-                          >
-                            <FiTrash2 className="text-sm" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 flex items-center justify-center font-bold text-xs shadow-sm">
+                                  {initial}
+                                </div>
+                                <div>
+                                  <p className="font-bold text-slate-900 dark:text-white">
+                                    {fee.student?.user?.name || 'Unknown Student'}
+                                  </p>
+                                  <p className="text-[11px] text-slate-400">
+                                    Roll: {fee.student?.rollNumber || '—'}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300 font-medium">
+                              {classInfo.name}
+                              {fee.student?.section ? ` · ${fee.student.section}` : ''}
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <span className="capitalize font-medium text-slate-700 dark:text-slate-300">
+                                {fee.feeType}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap font-mono">
+                              <div className="font-bold text-slate-900 dark:text-white">
+                                {formatCurrency(fee.amount)}
+                              </div>
+                              {fee.remainingAmount > 0 && (
+                                <div className="text-[11px] text-rose-500 font-medium">
+                                  Bal: {formatCurrency(fee.remainingAmount)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-400">
+                              <div className="flex items-center gap-1.5 font-medium">
+                                <FiClock className="text-slate-400 text-xs" />
+                                {formatDate(fee.dueDate)}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <StatusBadge
+                                variant={getStatusVariant(fee.status)}
+                                dot
+                              >
+                                {getStatusLabel(fee.status)}
+                              </StatusBadge>
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewVoucher(fee, false)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="View Three-Copy Voucher"
+                                >
+                                  <FiEye className="text-sm" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewVoucher(fee, true)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="Print Three-Copy Challan (A4)"
+                                >
+                                  <FiPrinter className="text-sm" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadPDF(fee)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="Download Server PDF"
+                                >
+                                  <FiDownload className="text-sm" />
+                                </button>
+                                {fee.status !== 'paid' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePayFee(fee)}
+                                    className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors font-semibold flex items-center gap-1"
+                                    title="Record Payment"
+                                  >
+                                    <FiDollarSign className="text-sm" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTargetId(fee._id)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                                  title="Delete Fee Record"
+                                >
+                                  <FiTrash2 className="text-sm" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -474,10 +644,14 @@ const Fees = () => {
       {/* Voucher Modal */}
       <VoucherModal
         isOpen={showVoucherModal}
-        onClose={() => setShowVoucherModal(false)}
+        onClose={() => {
+          setShowVoucherModal(false);
+          setVoucherAutoPrint(false);
+        }}
         fee={selectedVoucherFee}
         onDownloadPDF={() => handleDownloadPDF(selectedVoucherFee)}
         onPay={handlePayFee}
+        autoPrint={voucherAutoPrint}
       />
 
       {/* Pay Fee Modal */}

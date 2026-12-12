@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   FiPlus,
   FiEdit2,
@@ -11,11 +11,12 @@ import {
   FiLayers,
   FiCheckCircle,
   FiFilter,
+  FiGrid,
+  FiList,
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
 import Button from '../../components/forms/Button';
-import Input from '../../components/forms/Input';
 import Select from '../../components/forms/Select';
 import Modal from '../../components/modals/Modal';
 import Loader from '../../components/common/Loader';
@@ -33,6 +34,9 @@ const Timetable = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingTimetable, setEditingTimetable] = useState(null);
   const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedDayFilter, setSelectedDayFilter] = useState('');
+  const [viewMode, setViewMode] = useState('weekly');
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -53,6 +57,10 @@ const Timetable = () => {
     room: '',
   });
   const [editingPeriodIndex, setEditingPeriodIndex] = useState(null);
+  const [academicYearDate, setAcademicYearDate] = useState(() => {
+    const y = new Date().getFullYear();
+    return `${y}-01-01`;
+  });
   const [errors, setErrors] = useState({});
 
   const periodTimes = [
@@ -66,18 +74,7 @@ const Timetable = () => {
     { number: 8, start: '14:15', end: '15:00' },
   ];
 
-  useEffect(() => {
-    fetchTimetables();
-    fetchClasses();
-    fetchTeachers();
-    fetchSubjects();
-  }, []);
-
-  useEffect(() => {
-    if (selectedClass) fetchTimetables();
-  }, [selectedClass]);
-
-  const fetchTimetables = async () => {
+  const fetchTimetables = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
@@ -90,33 +87,102 @@ const Timetable = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedClass]);
 
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     try {
       const response = await api.get('/api/classes');
       setClasses(response.data.classes || []);
     } catch (err) {
       console.error('Error fetching classes:', err);
     }
-  };
+  }, []);
 
-  const fetchTeachers = async () => {
+  const fetchTeachers = useCallback(async () => {
     try {
       const response = await api.get('/api/teachers');
       setTeachers(response.data.teachers || []);
     } catch (err) {
       console.error('Error fetching teachers:', err);
     }
-  };
+  }, []);
 
-  const fetchSubjects = async () => {
+  const fetchSubjects = useCallback(async () => {
     try {
       const response = await api.get('/api/subjects');
       setSubjects(response.data.subjects || []);
     } catch (err) {
       console.error('Error fetching subjects:', err);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchClasses();
+    fetchTeachers();
+    fetchSubjects();
+  }, [fetchClasses, fetchTeachers, fetchSubjects]);
+
+  useEffect(() => {
+    fetchTimetables();
+  }, [fetchTimetables]);
+
+  const extractId = (val) => {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  };
+
+  const getSubjectsForClass = useCallback(
+    (classId) => {
+      if (!classId) return [];
+      const targetId = String(classId);
+      const classObj = classes.find((c) => String(c._id) === targetId);
+      const classSubjectIds = new Set(
+        Array.isArray(classObj?.subjects)
+          ? classObj.subjects.map(extractId).filter(Boolean)
+          : []
+      );
+
+      const seen = new Set();
+      return subjects.filter((subj) => {
+        const sid = extractId(subj?._id || subj?.id);
+        if (!sid || seen.has(sid)) return false;
+
+        const inSubjectClasses =
+          Array.isArray(subj.classes) &&
+          subj.classes.some((c) => extractId(c) === targetId);
+        const matchesSingleClass =
+          extractId(subj.class) === targetId ||
+          extractId(subj.classId) === targetId;
+        const inClassObj = classSubjectIds.has(sid);
+
+        if (inSubjectClasses || matchesSingleClass || inClassObj) {
+          seen.add(sid);
+          return true;
+        }
+        return false;
+      });
+    },
+    [classes, subjects]
+  );
+
+  const classSubjects = useMemo(
+    () => getSubjectsForClass(formData.class),
+    [getSubjectsForClass, formData.class]
+  );
+
+  const invalidPeriodSubjects = useMemo(() => {
+    if (!formData.class || formData.periods.length === 0) return [];
+    const validIds = new Set(classSubjects.map((s) => String(s._id)));
+    return formData.periods.filter((p) => {
+      const sid = extractId(p.subject);
+      return sid && !validIds.has(sid);
+    });
+  }, [formData.class, formData.periods, classSubjects]);
+
+  const yearToDateInput = (yearVal) => {
+    const match = String(yearVal || '').match(/(\d{4})/);
+    return match ? `${match[1]}-01-01` : '';
   };
 
   const getSubjectName = (subjectId) => {
@@ -136,15 +202,18 @@ const Timetable = () => {
   };
 
   const handleAddTimetable = () => {
+    const defaultClass = selectedClass || (classes[0]?._id || '');
+    const defaultYear = new Date().getFullYear().toString();
     setEditingTimetable(null);
     setFormData({
-      class: selectedClass || (classes[0]?._id || ''),
+      class: defaultClass,
       section: '',
       day: 'monday',
-      academicYear: new Date().getFullYear().toString(),
+      academicYear: defaultYear,
       semester: 'annual',
       periods: [],
     });
+    setAcademicYearDate(yearToDateInput(defaultYear));
     setPeriodForm({
       periodNumber: 1,
       startTime: periodTimes[0].start,
@@ -159,15 +228,17 @@ const Timetable = () => {
   };
 
   const handleEditTimetable = (timetable) => {
+    const yearValue = timetable.academicYear || '';
     setEditingTimetable(timetable);
     setFormData({
       class: timetable.class?._id || timetable.class || '',
       section: timetable.section || '',
       day: timetable.day || 'monday',
-      academicYear: timetable.academicYear || '',
+      academicYear: yearValue,
       semester: timetable.semester || 'annual',
       periods: timetable.periods || [],
     });
+    setAcademicYearDate(yearToDateInput(yearValue));
     const nextPeriodNum = (timetable.periods?.length || 0) + 1;
     const nextTime = periodTimes.find((p) => p.number === nextPeriodNum) || periodTimes[0];
     setPeriodForm({
@@ -184,8 +255,52 @@ const Timetable = () => {
   };
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setErrors({ ...errors, [e.target.name]: '' });
+    const { name, value } = e.target;
+    if (name === 'class') {
+      const nextSubjects = getSubjectsForClass(value);
+      const validIds = new Set(nextSubjects.map((s) => String(s._id)));
+
+      if (periodForm.subject && !validIds.has(String(periodForm.subject))) {
+        setPeriodForm((prev) => ({ ...prev, subject: '' }));
+      }
+
+      if (!editingTimetable && formData.periods.length > 0) {
+        const keptPeriods = formData.periods.filter((p) =>
+          validIds.has(extractId(p.subject))
+        );
+        const removedCount = formData.periods.length - keptPeriods.length;
+        if (removedCount > 0) {
+          toast.info(
+            `Cleared ${removedCount} period ${removedCount === 1 ? 'slot' : 'slots'} whose subject is not assigned to the newly selected class.`
+          );
+        }
+        setFormData((prev) => ({ ...prev, class: value, periods: keptPeriods }));
+      } else {
+        setFormData((prev) => ({ ...prev, class: value }));
+      }
+      setErrors((prev) => ({ ...prev, class: '', periods: '' }));
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: '' }));
+  };
+
+  const handleAcademicYearDateChange = (e) => {
+    const dateVal = e.target.value;
+    setAcademicYearDate(dateVal);
+    if (!dateVal) {
+      setFormData((prev) => ({ ...prev, academicYear: '' }));
+      setErrors((prev) => ({ ...prev, academicYear: 'Please select an academic year date' }));
+      return;
+    }
+    const pickedYear = dateVal.slice(0, 4);
+    const isRange = /^\d{4}-\d{4}$/.test(String(formData.academicYear || '').trim());
+    const nextAcademicYear = isRange
+      ? `${pickedYear}-${Number(pickedYear) + 1}`
+      : pickedYear;
+    setFormData((prev) => ({ ...prev, academicYear: nextAcademicYear }));
+    setErrors((prev) => ({ ...prev, academicYear: '' }));
   };
 
   const handlePeriodChange = (e) => {
@@ -207,6 +322,10 @@ const Timetable = () => {
   const addPeriod = () => {
     if (!periodForm.subject) {
       toast.error('Please select a subject for this period');
+      return;
+    }
+    if (!periodForm.teacher) {
+      toast.error('Please select a teacher for this period');
       return;
     }
 
@@ -253,8 +372,19 @@ const Timetable = () => {
       setErrors({ class: 'Please select a class' });
       return;
     }
+    if (!formData.academicYear) {
+      setErrors({ academicYear: 'Please select an academic year date' });
+      return;
+    }
     if (formData.periods.length === 0) {
       setErrors({ periods: 'At least one period is required' });
+      return;
+    }
+    if (invalidPeriodSubjects.length > 0) {
+      setErrors({
+        periods:
+          'One or more period slots reference subjects not assigned to the selected class. Remove or replace them before saving.',
+      });
       return;
     }
 
@@ -305,11 +435,69 @@ const Timetable = () => {
   const getDayLabel = (day) =>
     day ? day.charAt(0).toUpperCase() + day.slice(1) : '';
 
+  const sectionOptions = useMemo(() => {
+    const set = new Set();
+    timetables.forEach((t) => {
+      if (t.section) set.add(t.section);
+    });
+    return Array.from(set).sort();
+  }, [timetables]);
+
+  const filteredTimetables = useMemo(() => {
+    return timetables.filter((t) => {
+      if (selectedSection && (t.section || '') !== selectedSection) return false;
+      if (selectedDayFilter && (t.day || '').toLowerCase() !== selectedDayFilter) return false;
+      return true;
+    });
+  }, [timetables, selectedSection, selectedDayFilter]);
+
+  const weekDays = useMemo(() => {
+    const base = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const hasSunday = filteredTimetables.some((t) => (t.day || '').toLowerCase() === 'sunday');
+    return hasSunday ? [...base, 'sunday'] : base;
+  }, [filteredTimetables]);
+
+  // Group timetables by Class + Section for clean Weekly Matrix view
+  const weeklyCohorts = useMemo(() => {
+    const cohorts = new Map();
+    filteredTimetables.forEach((tt) => {
+      const classId = tt.class?._id || tt.class || 'unknown';
+      const className =
+        tt.class?.name ||
+        classes.find((c) => c._id === classId)?.name ||
+        'Class';
+      const section = tt.section || '';
+      const key = `${classId}__${section}`;
+      if (!cohorts.has(key)) {
+        cohorts.set(key, {
+          key,
+          className,
+          section,
+          byDay: {},
+          periodNumbers: new Set(),
+        });
+      }
+      const entry = cohorts.get(key);
+      const dayKey = (tt.day || '').toLowerCase();
+      entry.byDay[dayKey] = tt;
+      (tt.periods || []).forEach((p) => {
+        if (p.periodNumber != null) entry.periodNumbers.add(Number(p.periodNumber));
+      });
+    });
+
+    return Array.from(cohorts.values())
+      .map((c) => ({
+        ...c,
+        sortedPeriods: Array.from(c.periodNumbers).sort((a, b) => a - b),
+      }))
+      .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }));
+  }, [filteredTimetables, classes]);
+
   if (loading && timetables.length === 0) return <Loader />;
 
   // Compute live operational summary metrics from loaded timetables
-  const totalPeriodsCount = timetables.reduce((acc, t) => acc + (t.periods?.length || 0), 0);
-  const uniqueClassesCount = new Set(timetables.map((t) => t.class?._id || t.class)).size;
+  const totalPeriodsCount = filteredTimetables.reduce((acc, t) => acc + (t.periods?.length || 0), 0);
+  const uniqueClassesCount = new Set(filteredTimetables.map((t) => t.class?._id || t.class)).size;
 
   return (
     <div className="space-y-6">
@@ -375,16 +563,19 @@ const Timetable = () => {
 
       {/* ── Main Schedule Workspace ── */}
       <div className="card overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#162033] shadow-sm">
-        {/* Class Filter Bar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        {/* Class, Section, Day & View Mode Filter Bar */}
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-sm shrink-0">
               <FiFilter />
             </div>
-            <div className="w-64">
+            <div className="w-56">
               <select
                 value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value)}
+                onChange={(e) => {
+                  setSelectedClass(e.target.value);
+                  setSelectedSection('');
+                }}
                 className="select-field text-xs py-2 w-full"
                 aria-label="Filter schedule by academic class"
               >
@@ -396,32 +587,202 @@ const Timetable = () => {
                 ))}
               </select>
             </div>
+
+            {sectionOptions.length > 0 && (
+              <div className="w-40">
+                <select
+                  value={selectedSection}
+                  onChange={(e) => setSelectedSection(e.target.value)}
+                  className="select-field text-xs py-2 w-full"
+                  aria-label="Filter schedule by section"
+                >
+                  <option value="">All Sections</option>
+                  {sectionOptions.map((sec) => (
+                    <option key={sec} value={sec}>
+                      Section {sec}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="w-40">
+              <select
+                value={selectedDayFilter}
+                onChange={(e) => setSelectedDayFilter(e.target.value)}
+                className="select-field text-xs py-2 w-full"
+                aria-label="Filter schedule by day"
+              >
+                <option value="">All Weekdays</option>
+                {['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((d) => (
+                  <option key={d} value={d}>
+                    {getDayLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {(selectedClass || selectedSection || selectedDayFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedClass('');
+                  setSelectedSection('');
+                  setSelectedDayFilter('');
+                }}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
 
-          {selectedClass && (
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 self-start lg:self-auto">
             <button
-              onClick={() => setSelectedClass('')}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold self-start sm:self-auto"
+              type="button"
+              onClick={() => setViewMode('weekly')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'weekly'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+              }`}
             >
-              Reset to view all class schedules
+              <FiGrid className="text-xs" /> Weekly Grid
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setViewMode('daywise')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'daywise'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+              }`}
+            >
+              <FiList className="text-xs" /> Day-Wise Directory
+            </button>
+          </div>
         </div>
 
         {/* Timetables Container */}
-        {timetables.length === 0 ? (
+        {filteredTimetables.length === 0 ? (
           <div className="p-12">
             <EmptyState
               icon={FiCalendar}
               title="No timetable schedules configured"
-              description="No weekly class periods have been set up yet for the selected cohort."
+              description="No weekly class periods have been set up yet for the selected cohort or filter."
               actionLabel="Create Schedule"
               onAction={handleAddTimetable}
             />
           </div>
+        ) : viewMode === 'weekly' ? (
+          <div className="p-5 sm:p-6 space-y-6">
+            {weeklyCohorts.map((cohort) => (
+              <div
+                key={cohort.key}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a263e] overflow-hidden shadow-xs"
+              >
+                <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <FiLayers className="text-indigo-600 dark:text-indigo-400" />
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {cohort.className}
+                      {cohort.section ? ` · Section ${cohort.section}` : ''}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50">
+                      {Object.keys(cohort.byDay).length} Days Configured
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Click Edit on any day column header to modify periods
+                  </span>
+                </div>
+
+                {cohort.sortedPeriods.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-400 italic">
+                    No periods assigned to this class yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                          <th className="py-3 px-4 font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider w-28">
+                            Period
+                          </th>
+                          {weekDays.map((dayKey) => {
+                            const dayTt = cohort.byDay[dayKey];
+                            return (
+                              <th
+                                key={dayKey}
+                                className="py-3 px-3 font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider border-l border-slate-200/80 dark:border-slate-800"
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span>{getDayLabel(dayKey)}</span>
+                                  {dayTt && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditTimetable(dayTt)}
+                                      className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
+                                      title={`Edit ${getDayLabel(dayKey)} Schedule`}
+                                    >
+                                      <FiEdit2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {cohort.sortedPeriods.map((periodNum) => (
+                          <tr key={periodNum} className="hover:bg-slate-50/40 dark:hover:bg-slate-800/20">
+                            <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 bg-slate-50/40 dark:bg-slate-800/20 whitespace-nowrap align-top">
+                              Period {periodNum}
+                            </td>
+                            {weekDays.map((dayKey) => {
+                              const dayTt = cohort.byDay[dayKey];
+                              const slot = (dayTt?.periods || []).find(
+                                (p) => Number(p.periodNumber) === periodNum
+                              );
+                              return (
+                                <td
+                                  key={dayKey}
+                                  className="py-2.5 px-2.5 border-l border-slate-100 dark:border-slate-800/70 align-top"
+                                >
+                                  {slot ? (
+                                    <div className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 space-y-1">
+                                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                                        {getSubjectName(slot.subject)}
+                                      </p>
+                                      <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                                        {getTeacherName(slot.teacher)}
+                                      </p>
+                                      <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono pt-0.5">
+                                        <span>
+                                          {slot.startTime}–{slot.endTime}
+                                        </span>
+                                        {slot.room && <span>Rm {slot.room}</span>}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-300 dark:text-slate-600">—</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="p-5 sm:p-6 space-y-6">
-            {timetables.map((timetable) => (
+            {filteredTimetables.map((timetable) => (
               <div
                 key={timetable._id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1a263e] overflow-hidden shadow-xs"
@@ -435,7 +796,8 @@ const Timetable = () => {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                          {timetable.class?.name || 'Class'} — {getDayLabel(timetable.day)}
+                          {timetable.class?.name || 'Class'}
+                          {timetable.section ? ` (${timetable.section})` : ''} — {getDayLabel(timetable.day)}
                         </h4>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50">
                           {timetable.periods?.length || 0} Periods
@@ -482,7 +844,9 @@ const Timetable = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {timetable.periods && timetable.periods.length > 0 ? (
-                        timetable.periods.map((period) => (
+                        [...timetable.periods]
+                          .sort((a, b) => (Number(a.periodNumber) || 0) - (Number(b.periodNumber) || 0))
+                          .map((period) => (
                           <tr
                             key={period.periodNumber}
                             className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
@@ -603,14 +967,41 @@ const Timetable = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Academic Year"
-              name="academicYear"
-              value={formData.academicYear}
-              onChange={handleChange}
-              placeholder="e.g. 2026-2027"
-              required
-            />
+            <div>
+              <label
+                htmlFor="timetable-academic-year-date"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Academic Year <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <FiCalendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="timetable-academic-year-date"
+                  type="date"
+                  name="academicYearDate"
+                  value={academicYearDate}
+                  onChange={handleAcademicYearDateChange}
+                  required
+                  className={`input-field pl-10 pr-3.5 py-2.5 text-sm rounded-xl w-full ${
+                    errors.academicYear
+                      ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20'
+                      : ''
+                  }`}
+                />
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Selected year:{' '}
+                  <strong className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                    {formData.academicYear || 'Not selected'}
+                  </strong>
+                </span>
+                {errors.academicYear && (
+                  <span className="text-rose-500 font-medium">{errors.academicYear}</span>
+                )}
+              </div>
+            </div>
             <Select
               label="Academic Term"
               name="semester"
@@ -679,12 +1070,20 @@ const Timetable = () => {
                     name="subject"
                     value={periodForm.subject}
                     onChange={handlePeriodChange}
+                    disabled={!formData.class || classSubjects.length === 0}
                     className="select-field text-xs py-1.5 w-full"
+                    aria-label="Subject for selected class"
                   >
-                    <option value="">Select...</option>
-                    {subjects.map((s) => (
+                    <option value="">
+                      {!formData.class
+                        ? 'Select a class first.'
+                        : classSubjects.length === 0
+                          ? 'No subjects assigned to this class.'
+                          : 'Select subject...'}
+                    </option>
+                    {classSubjects.map((s) => (
                       <option key={s._id} value={s._id}>
-                        {s.name}
+                        {s.name}{s.code ? ` (${s.code})` : ''}
                       </option>
                     ))}
                   </select>
@@ -770,6 +1169,12 @@ const Timetable = () => {
                   </tbody>
                 </table>
               </div>
+            )}
+            {invalidPeriodSubjects.length > 0 && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                Warning: {invalidPeriodSubjects.length} scheduled period{' '}
+                {invalidPeriodSubjects.length === 1 ? 'slot references' : 'slots reference'} a subject not currently assigned to the selected class.
+              </p>
             )}
             {errors.periods && (
               <p className="text-xs text-rose-500">{errors.periods}</p>

@@ -27,6 +27,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatsCard from '../../components/dashboard/StatsCard';
 import ChartCard from '../../components/dashboard/ChartCard';
 import RecentActivity from '../../components/dashboard/RecentActivity';
+import TeacherSchedule from '../../components/dashboard/TeacherSchedule';
 import Loader from '../../components/common/Loader';
 import Button from '../../components/forms/Button';
 import api from '../../utils/api';
@@ -135,6 +136,9 @@ const TeacherDashboard = () => {
           </div>
         }
       />
+
+      {/* ── Daily & Weekly Teaching Schedule (Prominent near top) ── */}
+      <TeacherSchedule showViewFullButton />
 
       {/* ── Faculty Workflows / Primary Actions (Always accessible) ── */}
       <div className="card p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#162033] shadow-sm">

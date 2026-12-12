@@ -48,7 +48,15 @@ const NAV_CONFIG = {
             { to: '/admin/student-enrollment', icon: FiUserPlus, label: 'Student Enrollment' },
           ],
         },
-        { to: '/admin/teachers', icon: FiUser, label: 'Teachers' },
+        {
+          icon: FiUser,
+          label: 'Teachers',
+          basePath: '/admin/teachers',
+          children: [
+            { to: '/admin/teachers', icon: FiUsers, label: 'Teacher Directory', end: true },
+            { to: '/admin/teachers/create', icon: FiUserPlus, label: 'Add Teacher' },
+          ],
+        },
       ],
     },
     {
@@ -97,7 +105,6 @@ const NAV_CONFIG = {
       group: null,
       items: [
         { to: '/teacher/dashboard', icon: FiHome, label: 'Dashboard' },
-        { to: '/teacher/timetable', icon: FiCalendar, label: 'My Timetable' },
         { to: '/teacher/classes', icon: FiLayers, label: 'My Classes' },
         { to: '/teacher/attendance', icon: FiClock, label: 'Attendance' },
         { to: '/teacher/assignments', icon: FiFileText, label: 'Assignments' },

@@ -43,6 +43,7 @@ import Settings from './pages/superadmin/Settings';
 import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
 import EnrollStudent from './pages/admin/EnrollStudent';
+import CreateTeacher from './pages/admin/CreateTeacher';
 import Teachers from './pages/admin/Teachers';
 import Classes from './pages/admin/Classes';
 import Subjects from './pages/admin/Subjects';
@@ -66,7 +67,6 @@ import TeacherClasses from './pages/teacher/Classes';
 import TeacherProfile from './pages/teacher/Profile';
 import TeacherTimetable from './pages/teacher/Timetable';
 import TeacherExamPapers from './pages/teacher/ExamPapers';
-
 // Student Pages
 import StudentDashboard from './pages/student/Dashboard';
 import StudentProfile from './pages/student/Profile';
@@ -185,6 +185,7 @@ const App = () => {
           <Route path="student-enrollment" element={<EnrollStudent />} />
           <Route path="students/enroll" element={<Navigate to="/admin/student-enrollment" replace />} />
           <Route path="teachers" element={<Teachers />} />
+          <Route path="teachers/create" element={<CreateTeacher />} />
           <Route path="classes" element={<Classes />} />
           <Route path="subjects" element={<Subjects />} />
           <Route path="attendance" element={<AdminAttendance />} />
@@ -211,7 +212,6 @@ const App = () => {
         >
           <Route index element={<Navigate to="/teacher/dashboard" replace />} />
           <Route path="dashboard" element={<TeacherDashboard />} />
-          <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="attendance" element={<TeacherAttendance />} />
           <Route path="assignments" element={<TeacherAssignments />} />
           <Route path="exam-papers" element={<TeacherExamPapers />} />

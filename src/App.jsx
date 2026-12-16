@@ -44,7 +44,7 @@ import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
 import EnrollStudent from './pages/admin/EnrollStudent';
 import CreateTeacher from './pages/admin/CreateTeacher';
-import TeacherProfile from './pages/admin/TeacherProfile';
+import AdminTeacherProfile from './pages/admin/TeacherProfile';
 import EditTeacher from './pages/admin/EditTeacher';
 import Teachers from './pages/admin/Teachers';
 import Classes from './pages/admin/Classes';
@@ -188,7 +188,7 @@ const App = () => {
           <Route path="students/enroll" element={<Navigate to="/admin/student-enrollment" replace />} />
           <Route path="teachers" element={<Teachers />} />
           <Route path="teachers/create" element={<CreateTeacher />} />
-          <Route path="teachers/:id" element={<TeacherProfile />} />
+          <Route path="teachers/:id" element={<AdminTeacherProfile />} />
           <Route path="teachers/:id/edit" element={<EditTeacher />} />
           <Route path="classes" element={<Classes />} />
           <Route path="subjects" element={<Subjects />} />

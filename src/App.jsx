@@ -44,7 +44,7 @@ import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
 import EnrollStudent from './pages/admin/EnrollStudent';
 import CreateTeacher from './pages/admin/CreateTeacher';
-
+import AdminTeacherProfile from './pages/admin/TeacherProfile';
 import EditTeacher from './pages/admin/EditTeacher';
 import Teachers from './pages/admin/Teachers';
 import Classes from './pages/admin/Classes';

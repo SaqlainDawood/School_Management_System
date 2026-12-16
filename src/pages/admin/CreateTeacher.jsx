@@ -377,7 +377,7 @@ const CreateTeacher = () => {
           )}
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-            <Button variant="primary" icon={FiUsers} onClick={() => navigate('/admin/teachers', { state: { viewTeacherId: t?._id } })}>View Teacher</Button>
+            <Button variant="primary" icon={FiUsers} onClick={() => navigate(`/admin/teachers/${t?._id}`)}>View Teacher</Button>
             <Button variant="secondary" icon={FiUsers} onClick={() => navigate('/admin/teachers')}>Back to Teacher Directory</Button>
             <Button variant="ghost" icon={FiUserPlus} onClick={resetWizard}>Add Another Teacher</Button>
           </div>

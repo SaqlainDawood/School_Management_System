@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { FiCamera, FiUpload, FiTrash2, FiUser } from 'react-icons/fi';
 import { validateTeacherPhoto, PHOTO_TYPES } from './teacherRegistrationConfig';
 
-const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress = 0 }) => {
+const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress = 0, existingUrl = '', onRemoveExisting, required = true }) => {
   const inputRef = useRef(null);
   const [preview, setPreview] = useState('');
   const [dragOver, setDragOver] = useState(false);
@@ -42,8 +42,8 @@ const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress
             : shownError ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20'
             : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-indigo-400'}`}
       >
-        {preview ? (
-          <img src={preview} alt="Teacher preview" className="w-full h-full object-cover" />
+        {preview || existingUrl ? (
+          <img src={preview || existingUrl} alt="Teacher preview" className="w-full h-full object-cover" />
         ) : (
           <div className="flex flex-col items-center text-slate-400">
             <FiUser className="text-4xl" />
@@ -59,7 +59,7 @@ const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress
             {progress}%
           </div>
         )}
-        {!uploading && preview && (
+        {!uploading && (preview || existingUrl) && (
           <span className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow">
             <FiCamera className="text-sm" />
           </span>
@@ -68,7 +68,7 @@ const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress
 
       <div className="text-center sm:text-left">
         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Teacher Photograph <span className="text-rose-500">*</span>
+          Teacher Photograph {required && <span className="text-rose-500">*</span>}
         </p>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           JPG, JPEG, PNG or WEBP · max 5 MB. A clear, front-facing professional photo works best.
@@ -79,12 +79,17 @@ const TeacherPhotoUpload = ({ file, onChange, error, uploading = false, progress
             onClick={() => inputRef.current?.click()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
           >
-            <FiUpload /> {file ? 'Change photo' : 'Upload photo'}
+            <FiUpload /> {file || existingUrl ? 'Change photo' : 'Upload photo'}
           </button>
-          {file && (
+          {(file || existingUrl) && (
             <button
               type="button" disabled={uploading}
-              onClick={() => { setLocalError(''); onChange(null); if (inputRef.current) inputRef.current.value = ''; }}
+              onClick={() => {
+                setLocalError('');
+                if (inputRef.current) inputRef.current.value = '';
+                if (file) onChange(null);
+                else if (onRemoveExisting) onRemoveExisting();
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
             >
               <FiTrash2 /> Remove

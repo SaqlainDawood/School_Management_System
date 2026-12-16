@@ -62,11 +62,37 @@ const TeacherAcademicAssignmentStep = ({
     return classes.filter((c) => `${c.name} ${c.code} ${c.academicYear}`.toLowerCase().includes(q));
   }, [classes, classQuery]);
 
-  const filteredSubjects = useMemo(() => {
+  // Subjects offered by EACH class (never the global list).
+  // Class.subjects is the source of truth; Subject.classes is a fallback for
+  // older records. Only active subjects are offered.
+  const subjectMap = useMemo(() => new Map(subjects.map((s) => [String(s._id), s])), [subjects]);
+
+  const classSubjects = useMemo(() => {
+    const result = new Map();
+    classes.forEach((cls) => {
+      const own = new Map();
+      (cls.subjects || []).forEach((e) => {
+        const id = String(e.subject?._id || e.subject || '');
+        const meta = subjectMap.get(id);
+        if (id && meta) own.set(id, meta);
+      });
+      subjects.forEach((s) => {
+        const linked = (s.classes || []).some((c) => String(c?._id || c) === String(cls._id));
+        if (linked && !own.has(String(s._id))) own.set(String(s._id), s);
+      });
+      result.set(String(cls._id), [...own.values()].sort((a, b) => a.name.localeCompare(b.name)));
+    });
+    return result;
+  }, [classes, subjects, subjectMap]);
+
+  const visibleSubjectsFor = (classId) => {
     const q = subjectQuery.trim().toLowerCase();
-    if (!q) return subjects;
-    return subjects.filter((s) => `${s.name} ${s.code} ${s.type}`.toLowerCase().includes(q));
-  }, [subjects, subjectQuery]);
+    const list = classSubjects.get(String(classId)) || [];
+    if (!q) return list;
+    return list.filter((s) => `${s.name} ${s.code} ${s.type || ''}`.toLowerCase().includes(q));
+  };
+
+  const [copyNote, setCopyNote] = useState('');
 
   // Any change to the plan invalidates a previous "replace" confirmation
   const touch = (patch) => {
@@ -96,15 +122,27 @@ const TeacherAcademicAssignmentStep = ({
     });
   };
 
+  // Copies a class's chosen subjects to the other selected classes, but only
+  // where the destination class actually offers that subject.
   const applyToAll = (sourceClassId) => {
     const source = form.assignments.filter((a) => a.classId === sourceClassId).map((a) => a.subjectId);
     const next = [...form.assignments];
+    const copied = [];
+    const skipped = [];
     form.classIds.forEach((cid) => {
+      if (cid === sourceClassId) return;
+      const allowed = new Set((classSubjects.get(String(cid)) || []).map((s) => String(s._id)));
       source.forEach((sid) => {
-        if (!next.some((a) => a.classId === cid && a.subjectId === sid)) next.push({ classId: cid, subjectId: sid });
+        const label = `${subjectMap.get(String(sid))?.name || 'Subject'} → ${classMap.get(cid)?.name || 'class'}`;
+        if (!allowed.has(String(sid))) { skipped.push(label); return; }
+        if (!next.some((a) => a.classId === cid && a.subjectId === sid)) { next.push({ classId: cid, subjectId: sid }); copied.push(label); }
       });
     });
     touch({ assignments: next });
+    setCopyNote(
+      `${copied.length} assignment${copied.length === 1 ? '' : 's'} copied${copied.length ? ` (${copied.join(', ')})` : ''}.` +
+      (skipped.length ? ` Skipped because the class does not offer the subject: ${skipped.join(', ')}.` : '')
+    );
   };
 
   const toggleClassTeacher = (classId) =>
@@ -137,16 +175,16 @@ const TeacherAcademicAssignmentStep = ({
     );
   }
 
-  if (classes.length === 0 || subjects.length === 0) {
+  if (classes.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
         <FiLayers className="mx-auto text-3xl text-slate-400" />
         <h3 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">
-          {classes.length === 0 ? 'No active classes available' : 'No subjects available'}
+          No active classes available
         </h3>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
           Academic assignments are optional. You can create the teacher now and assign classes and subjects later, or create the missing
-          {' '}{classes.length === 0 ? 'classes' : 'subjects'} first from the Academics menu.
+          {' '}classes first from the Academics menu.
         </p>
       </div>
     );
@@ -214,21 +252,24 @@ const TeacherAcademicAssignmentStep = ({
           </div>
           <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-3">
             <FiInfo className="mt-0.5 flex-shrink-0" />
-            Choose the subjects this teacher will teach in each class. Nothing is copied between classes unless you press “Apply to all classes”.
+            Each class lists only the subjects it offers. Nothing is copied between classes unless you press “Apply to all classes”, and subjects a class does not offer are skipped.
           </p>
+          {copyNote && <div className="mb-3"><Banner tone="slate" icon={FiInfo} action={<button type="button" onClick={() => setCopyNote('')} className="text-xs font-semibold underline flex-shrink-0">Dismiss</button>}>{copyNote}</Banner></div>}
 
           <div className="space-y-3">
             {form.classIds.map((cid) => {
               const cls = classMap.get(cid);
               if (!cls) return null;
               const chosen = form.assignments.filter((a) => a.classId === cid).map((a) => a.subjectId);
+              const offered = classSubjects.get(String(cid)) || [];
+              const visible = visibleSubjectsFor(cid);
               const isHomeroom = form.classTeacherClassId === cid;
               return (
                 <div key={cid} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-3.5 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{cls.name} <span className="font-normal text-slate-400">({cls.code})</span></p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{chosen.length} subject{chosen.length === 1 ? '' : 's'} selected</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{chosen.length} of {offered.length} subject{offered.length === 1 ? '' : 's'} selected</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -251,7 +292,7 @@ const TeacherAcademicAssignmentStep = ({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
-                    {filteredSubjects.map((s) => {
+                    {visible.map((s) => {
                       const on = chosen.includes(s._id);
                       const heldBy = occupied.get(`${cid}:${s._id}`);
                       return (
@@ -268,7 +309,12 @@ const TeacherAcademicAssignmentStep = ({
                         </button>
                       );
                     })}
-                    {filteredSubjects.length === 0 && <p className="text-sm text-slate-500">No subjects match “{subjectQuery}”.</p>}
+                    {offered.length === 0 && (
+                      <p className="text-sm text-slate-500 dark:text-slate-400 w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-700 px-3 py-4 text-center">
+                        No subjects have been added to {cls.name} yet. Add them from Classes → {cls.name}, then assign them here.
+                      </p>
+                    )}
+                    {offered.length > 0 && visible.length === 0 && <p className="text-sm text-slate-500">No subjects in {cls.name} match “{subjectQuery}”.</p>}
                   </div>
                 </div>
               );

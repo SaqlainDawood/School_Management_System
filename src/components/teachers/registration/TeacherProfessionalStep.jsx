@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiAward, FiBookOpen, FiBriefcase, FiFileText, FiHome, FiCalendar } from 'react-icons/fi';
+import { FiAward, FiBookOpen, FiBriefcase, FiFileText, FiHome, FiCalendar, FiExternalLink, FiTrash2 } from 'react-icons/fi';
 import Input from '../../forms/Input';
 import Select from '../../forms/Select';
 import TextArea from '../../forms/TextArea';
@@ -9,7 +9,7 @@ import { QUALIFICATION_OPTIONS } from './teacherRegistrationConfig';
 
 const THIS_YEAR = new Date().getFullYear();
 
-const TeacherProfessionalStep = ({ form, errors, onChange, documents, onDocumentsChange, disabled }) => (
+const TeacherProfessionalStep = ({ form, errors, onChange, documents, onDocumentsChange, disabled, existingDocuments = [], onRemoveExistingDocument, isEdit = false }) => (
   <div className="space-y-5">
     <FormSection icon={FiAward} title="Educational Qualification">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
@@ -34,9 +34,24 @@ const TeacherProfessionalStep = ({ form, errors, onChange, documents, onDocument
     </FormSection>
 
     <FormSection icon={FiFileText} title="Professional Documents (Optional)">
+      {existingDocuments.length > 0 && (
+        <ul className="mb-4 space-y-2" aria-label="Existing documents">
+          {existingDocuments.map((d) => (
+            <li key={d._id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3 py-2 text-sm">
+              <span className="flex items-center gap-2 min-w-0"><FiFileText className="flex-shrink-0 text-indigo-600 dark:text-indigo-400" /><span className="truncate">{d.name}</span></span>
+              <span className="flex items-center gap-3 flex-shrink-0">
+                <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"><FiExternalLink /> Open</a>
+                {onRemoveExistingDocument && (
+                  <button type="button" disabled={disabled} onClick={() => onRemoveExistingDocument(d)} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline disabled:opacity-50"><FiTrash2 /> Remove</button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <TeacherDocumentsUpload documents={documents} onChange={onDocumentsChange} disabled={disabled} />
       <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-        Documents are uploaded securely right after the teacher account is created.
+        {isEdit ? 'New documents are uploaded securely right after your changes are saved. Existing documents are never removed unless you remove them here.' : 'Documents are uploaded securely right after the teacher account is created.'}
       </p>
     </FormSection>
   </div>

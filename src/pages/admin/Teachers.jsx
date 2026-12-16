@@ -65,9 +65,7 @@ const Teachers = () => {
         setTeachers(list);
         const wantedId = location.state?.viewTeacherId;
         if (wantedId) {
-          const match = list.find((t) => t._id === wantedId);
-          if (match) setViewingTeacher(match);
-          navigate(location.pathname, { replace: true, state: null });
+          navigate(`/admin/teachers/${wantedId}`, { replace: true });
         }
         setPagination((prev) => ({
           ...prev,
@@ -282,16 +280,18 @@ const Teachers = () => {
                       <td className="px-5 py-3.5 whitespace-nowrap text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setViewingTeacher(teacher)}
+                            onClick={() => navigate(`/admin/teachers/${teacher._id}`)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
-                            title="View Faculty Details"
+                            aria-label="View teacher profile"
+                            title="View Teacher Profile"
                           >
                             <FiEye className="text-sm" />
                           </button>
                           <button
-                            onClick={() => handleEditTeacher(teacher)}
+                            onClick={() => navigate(`/admin/teachers/${teacher._id}/edit`)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Edit Faculty Record"
+                            aria-label="Edit teacher"
+                            title="Edit Teacher"
                           >
                             <FiEdit2 className="text-sm" />
                           </button>

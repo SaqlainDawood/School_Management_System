@@ -10,19 +10,19 @@ import { RELATION_OPTIONS } from './teacherRegistrationConfig';
 const _now = new Date();
 const MAX_DOB = new Date(_now.getFullYear() - 18, _now.getMonth(), _now.getDate()).toISOString().split('T')[0];
 
-const TeacherPersonalStep = ({ form, errors, onChange, photo, onPhotoChange }) => {
+const TeacherPersonalStep = ({ form, errors, onChange, photo, onPhotoChange, existingPhotoUrl = '', onRemoveExistingPhoto, isEdit = false }) => {
   const maxDob = MAX_DOB;
 
   return (
     <div className="space-y-5">
       <FormSection icon={FiCamera} title="Profile Photograph">
-        <TeacherPhotoUpload file={photo} onChange={onPhotoChange} error={errors.avatar} />
+        <TeacherPhotoUpload file={photo} onChange={onPhotoChange} error={errors.avatar} existingUrl={existingPhotoUrl} onRemoveExisting={onRemoveExistingPhoto} required={!isEdit} />
       </FormSection>
 
       <FormSection icon={FiUser} title="Personal Details">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
           <Input label="Full Name" name="name" value={form.name} onChange={onChange} error={errors.name} required icon={FiUser} placeholder="e.g. Sara Ahmed" autoComplete="off" />
-          <Input label="Email Address" name="email" type="email" value={form.email} onChange={onChange} error={errors.email} required icon={FiMail} placeholder="teacher@example.com" autoComplete="off" helperText="Used for login. An invitation to set a password is sent here." />
+          <Input label="Email Address" name="email" type="email" value={form.email} onChange={onChange} error={errors.email} required icon={FiMail} placeholder="teacher@example.com" autoComplete="off" helperText={isEdit ? 'Used for login. Changing it keeps the current password and sends no invitation.' : 'Used for login. An invitation to set a password is sent here.'} />
           <Input label="Date of Birth" name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={onChange} error={errors.dateOfBirth} required icon={FiCalendar} max={maxDob} />
           <Select label="Gender" name="gender" value={form.gender} onChange={onChange} error={errors.gender} required placeholder="Select gender" options={GENDER_OPTIONS} />
           <Input label="Phone Number" name="phone" type="tel" value={form.phone} onChange={onChange} error={errors.phone} required icon={FiPhone} placeholder="+92 300 1234567" />

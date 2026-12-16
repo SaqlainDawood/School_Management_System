@@ -29,7 +29,7 @@ const Block = ({ title, onEdit, children, disabled }) => (
 
 const capitalize = (v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : '');
 
-const TeacherReviewStep = ({ form, photo, documents, departments, classes, subjects, onEdit, submitting }) => {
+const TeacherReviewStep = ({ form, photo, documents, departments, classes, subjects, onEdit, submitting, existingPhotoUrl = '', existingDocuments = [] }) => {
   const [preview, setPreview] = useState('');
   useEffect(() => {
     if (!photo) { setPreview(''); return undefined; }
@@ -70,7 +70,7 @@ const TeacherReviewStep = ({ form, photo, documents, departments, classes, subje
       <Block title="Personal Information" onEdit={() => onEdit(0)} disabled={submitting}>
         <div className="flex flex-col sm:flex-row gap-5">
           <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0 bg-slate-200 dark:bg-slate-800 flex items-center justify-center self-center sm:self-start">
-            {preview ? <img src={preview} alt="Teacher" className="w-full h-full object-cover" /> : <FiUser className="text-3xl text-slate-400" />}
+            {preview || existingPhotoUrl ? <img src={preview || existingPhotoUrl} alt="Teacher" className="w-full h-full object-cover" /> : <FiUser className="text-3xl text-slate-400" />}
           </div>
           <dl className={`${grid} flex-1`}>
             <Row label="Full Name" value={form.name} />
@@ -95,10 +95,17 @@ const TeacherReviewStep = ({ form, photo, documents, departments, classes, subje
           <div className="sm:col-span-2">
             <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Documents</dt>
             <dd className="mt-1">
-              {documents.length === 0 ? (
+              {documents.length === 0 && existingDocuments.length === 0 ? (
                 <span className="text-sm text-slate-400">No documents attached</span>
               ) : (
                 <ul className="space-y-1">
+                  {existingDocuments.map((d) => (
+                    <li key={d._id} className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-100">
+                      <FiFileText className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                      <span className="truncate">{d.name}</span>
+                      <span className="text-[11px] text-slate-400 flex-shrink-0">Existing</span>
+                    </li>
+                  ))}
                   {documents.map((d) => (
                     <li key={d.id} className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-100">
                       <FiFileText className="text-indigo-600 dark:text-indigo-400 flex-shrink-0" />

@@ -24,26 +24,33 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor — handle 401 (except on login page)
+// Response interceptor — handle 401 (only redirect to /login from protected portal routes)
+const PROTECTED_PREFIXES = [
+  '/superadmin',
+  '/admin',
+  '/teacher',
+  '/student',
+  '/parent',
+  '/coordinator',
+  '/examination',
+  '/profile',
+];
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isAuthPage =
-      window.location.pathname.includes('/login') ||
-      window.location.pathname.includes('/register') ||
-      window.location.pathname.includes('/forgot-password') ||
-      window.location.pathname.includes('/reset-password');
-
+    const pathname = window.location.pathname;
+    const isProtectedRoute = PROTECTED_PREFIXES.some((prefix) =>
+      pathname.startsWith(prefix)
+    );
     const isLoginRequest = error.config?.url?.includes('/auth/login');
 
-    if (
-      error.response?.status === 401 &&
-      !isAuthPage &&
-      !isLoginRequest
-    ) {
+    if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
+      if (isProtectedRoute) {
+        window.location.href = '/login';
+      }
     }
 
     return Promise.reject(error);

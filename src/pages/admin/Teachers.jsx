@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FiUserPlus, FiEdit2, FiTrash2, FiEye, FiUsers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import PageHeader from '../../components/common/PageHeader';
@@ -15,6 +16,8 @@ import api from '../../utils/api';
 import { formatDate, formatAddress, getStatusLabel } from '../../utils/helpers';
 
 const Teachers = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [formLoading, setFormLoading] = useState(false);
@@ -58,7 +61,12 @@ const Teachers = () => {
         };
         const response = await api.get('/api/teachers', { params });
         if (ignore) return;
-        setTeachers(response.data.teachers || []);
+        const list = response.data.teachers || [];
+        setTeachers(list);
+        const wantedId = location.state?.viewTeacherId;
+        if (wantedId) {
+          navigate(`/admin/teachers/${wantedId}`, { replace: true });
+        }
         setPagination((prev) => ({
           ...prev,
           total: response.data.total || 0,
@@ -140,10 +148,7 @@ const Teachers = () => {
         toast.success('Teacher updated successfully');
       } else {
         const response = await api.post('/api/teachers', data);
-        toast.success(
-          `Teacher added successfully! Password: ${response.data.temporaryPassword || 'Check email'
-          }`
-        );
+        toast.success(response.data.emailSent ? 'Teacher added. An invitation email was sent.' : 'Teacher added. Invitation email could not be sent.');
       }
       setShowModal(false);
       setRefreshTrigger((prev) => prev + 1);
@@ -177,12 +182,12 @@ const Teachers = () => {
         title="Faculty Directory"
         subtitle="Manage academic teaching staff, departments, and instructional credentials"
         breadcrumbs={[
-          { label: 'Dashboard', path: '/admin/dashboard' },
+          { label: 'Dashboard', to: '/admin/dashboard' },
           { label: 'Teachers' },
         ]}
         actions={
-          <Button variant="primary" icon={FiUserPlus} onClick={handleAddTeacher}>
-            Appoint Faculty
+          <Button variant="primary" icon={FiUserPlus} onClick={() => navigate('/admin/teachers/create')}>
+            Add Teacher
           </Button>
         }
       />
@@ -236,9 +241,13 @@ const Teachers = () => {
                     >
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
-                            {initial}
-                          </div>
+                          {teacher.user?.avatar && /^https?:/.test(teacher.user.avatar) ? (
+                            <img src={teacher.user.avatar} alt={teacher.user?.name || 'Teacher'} className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm" loading="lazy" />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-center font-bold text-xs shadow-sm">
+                              {initial}
+                            </div>
+                          )}
                           <div>
                             <p className="font-semibold text-slate-900 dark:text-white">
                               {teacher.user?.name}
@@ -271,16 +280,18 @@ const Teachers = () => {
                       <td className="px-5 py-3.5 whitespace-nowrap text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setViewingTeacher(teacher)}
+                            onClick={() => navigate(`/admin/teachers/${teacher._id}`)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
-                            title="View Faculty Details"
+                            aria-label="View teacher profile"
+                            title="View Teacher Profile"
                           >
                             <FiEye className="text-sm" />
                           </button>
                           <button
-                            onClick={() => handleEditTeacher(teacher)}
+                            onClick={() => navigate(`/admin/teachers/${teacher._id}/edit`)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                            title="Edit Faculty Record"
+                            aria-label="Edit teacher"
+                            title="Edit Teacher"
                           >
                             <FiEdit2 className="text-sm" />
                           </button>

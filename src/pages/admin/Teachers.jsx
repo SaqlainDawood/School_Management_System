@@ -13,6 +13,8 @@ import StatusBadge from '../../components/common/StatusBadge';
 import Modal from '../../components/modals/Modal';
 import TeacherForm from '../../components/forms/TeacherForm';
 import api from '../../utils/api';
+import useBulkSelection, { fetchAllIds, MAX_BULK_DELETE } from '../../components/common/useBulkSelection';
+import { BulkBar, SelectBox } from '../../components/common/BulkSelection';
 import { formatDate, formatAddress, getStatusLabel } from '../../utils/helpers';
 
 const Teachers = () => {
@@ -48,6 +50,10 @@ const Teachers = () => {
     status: 'active',
   });
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const { selected, setMany, clear } = useBulkSelection();
 
   useEffect(() => {
     let ignore = false;
@@ -160,14 +166,52 @@ const Teachers = () => {
     }
   };
 
+  const pageIds = teachers.map((t) => t._id);
+
+  const selectAllMatching = async () => {
+    setSelectingAll(true);
+    try {
+      const ids = await fetchAllIds('/api/teachers', 'teachers', { search });
+      if (ids.length > MAX_BULK_DELETE) toast.error(`Narrow the search: at most ${MAX_BULK_DELETE} teachers can be deleted at once`);
+      else setMany(ids, true);
+    } catch {
+      toast.error('Could not select all teachers');
+    } finally {
+      setSelectingAll(false);
+    }
+  };
+
+  // Reload the list, stepping back if the current page no longer exists
+  const reloadAfterDelete = (removed) => {
+    const lastPage = Math.max(1, Math.ceil((pagination.total - removed) / pagination.limit));
+    setPagination((prev) => ({ ...prev, page: Math.min(prev.page, lastPage) }));
+    setRefreshTrigger((prev) => prev + 1);
+  };
+
+  const handleBulkDelete = async () => {
+    setBulkLoading(true);
+    try {
+      const { data } = await api.post('/api/teachers/bulk-delete', { ids: [...selected] });
+      toast.success(data.message);
+      setMany([...data.deletedIds, ...data.notFoundIds], false);
+      setConfirmBulk(false);
+      reloadAfterDelete(data.deletedCount);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to delete the selected teachers');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!deleteTargetId) return;
     setDeleteLoading(true);
     try {
       await api.delete(`/api/teachers/${deleteTargetId}`);
       toast.success('Teacher record removed successfully');
+      setMany([deleteTargetId], false);
       setDeleteTargetId(null);
-      setRefreshTrigger((prev) => prev + 1);
+      reloadAfterDelete(1);
     } catch (error) {
       console.error('Error deleting teacher:', error);
       toast.error('Failed to delete teacher');
@@ -220,9 +264,15 @@ const Teachers = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
+            <BulkBar
+              noun="teacher" selected={selected} pageIds={pageIds} total={pagination.total}
+              onTogglePage={(on) => setMany(pageIds, on)} onSelectAll={selectAllMatching} selectingAll={selectingAll}
+              onClear={clear} onDelete={() => setConfirmBulk(true)}
+            />
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <th className="pl-5 py-3 w-10"><span className="sr-only">Select</span></th>
                   <th className="px-5 py-3">Faculty Member</th>
                   <th className="px-4 py-3">Teacher ID</th>
                   <th className="px-4 py-3">Department & Title</th>
@@ -239,6 +289,13 @@ const Teachers = () => {
                       key={teacher._id}
                       className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                     >
+                      <td className="pl-5 py-3.5 w-10">
+                        <SelectBox
+                          label={`Select ${teacher.user?.name || 'teacher'}`}
+                          checked={selected.has(teacher._id)}
+                          onChange={(on) => setMany([teacher._id], on)}
+                        />
+                      </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           {teacher.user?.avatar && /^https?:/.test(teacher.user.avatar) ? (
@@ -464,6 +521,15 @@ const Teachers = () => {
         confirmText="Remove Faculty"
         confirmVariant="danger"
         loading={deleteLoading}
+      />
+      <ConfirmDialog
+        isOpen={confirmBulk}
+        onClose={() => !bulkLoading && setConfirmBulk(false)}
+        onConfirm={handleBulkDelete}
+        title="Delete Selected Teachers"
+        message={`Are you sure you want to delete ${selected.size} selected teacher${selected.size === 1 ? '' : 's'}? This action cannot be undone.`}
+        confirmText={bulkLoading ? `Deleting ${selected.size}…` : `Delete ${selected.size}`}
+        loading={bulkLoading}
       />
     </div>
   );

@@ -67,7 +67,7 @@ export const FormulaNote = ({ text }) => (
 export const SemesterPills = ({ semesters, value, onChange, loading }) => {
   if (loading) return <div className="h-9 w-40 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" aria-busy="true" />;
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label="Semester">
+    <div className="flex flex-wrap gap-2" role="tablist" aria-label="Academic year">
       {semesters.map((s) => {
         const key = `${s.academicYear}|${s.semester}`;
         const active = key === value;

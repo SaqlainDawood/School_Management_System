@@ -6,7 +6,7 @@ const StudentAttendance = () => (
   <div className="space-y-6">
     <PageHeader
       title="My Attendance"
-      subtitle="Semester-wise attendance for each of your courses"
+      subtitle="Attendance for each of your subjects"
       breadcrumbs={[{ label: 'Dashboard', path: '/student/dashboard' }, { label: 'Attendance' }]}
     />
     <SemesterAttendance />

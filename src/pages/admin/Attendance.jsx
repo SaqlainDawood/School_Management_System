@@ -41,7 +41,7 @@ const StudentRecords = () => {
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
             id="stu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by student ID or roll number"
+            placeholder="Search by name, student ID or roll number"
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-600/30"
           />
         </div>
@@ -65,7 +65,7 @@ const StudentRecords = () => {
           <SemesterAttendance key={student._id} studentId={student._id} />
         </>
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Search and select a student to see their semester-wise attendance.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Search and select a student to see their subject-wise attendance.</p>
       )}
     </div>
   );
@@ -74,13 +74,13 @@ const StudentRecords = () => {
 const AdminAttendance = () => {
   const [tab, setTab] = useState('mark');
   const [refreshKey, setRefreshKey] = useState(0);
-  const { assignments, loading, error, reload } = useAssignments('admin');
+  const { assignments, periods, loading, error, reload } = useAssignments('admin');
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Attendance Management"
-        subtitle="Mark, review and correct attendance by semester, class and subject"
+        subtitle="Mark, review and correct attendance by class and subject"
         breadcrumbs={[{ label: 'Dashboard', path: '/admin/dashboard' }, { label: 'Attendance' }]}
       />
       <AttendanceTabs
@@ -98,7 +98,7 @@ const AdminAttendance = () => {
       ) : error ? (
         <ErrorState title="Unable to load classes" message={error} onRetry={reload} />
       ) : tab === 'mark' ? (
-        <AttendanceMarking assignments={assignments} onSaved={() => setRefreshKey((k) => k + 1)} />
+        <AttendanceMarking assignments={assignments} periods={periods} onSaved={() => setRefreshKey((k) => k + 1)} />
       ) : (
         <ClassOverview assignments={assignments} refreshKey={refreshKey} />
       )}

@@ -36,6 +36,8 @@ const SemesterAttendance = ({ studentId = '' }) => {
   const [detailError, setDetailError] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
   const termParams = useMemo(() => {
     const [academicYear = '', semester = ''] = term.split('|');
@@ -47,11 +49,12 @@ const SemesterAttendance = ({ studentId = '' }) => {
     setError('');
     try {
       const res = await api.get('/api/attendance/semesters', { params: { studentId: studentId || undefined } });
-      const list = res.data.semesters || [];
+      const list = [...new Set((res.data.semesters || []).map((s) => s.academicYear).filter(Boolean))]
+        .map((y) => ({ academicYear: y, semester: '', label: y }));
       setSemesters(list);
       setTerm(list[0] ? `${list[0].academicYear}|${list[0].semester}` : '');
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not load semesters');
+      setError(err.response?.data?.message || 'Could not load academic years');
       setSemesters([]);
     } finally {
       setSemLoading(false);
@@ -83,6 +86,8 @@ const SemesterAttendance = ({ studentId = '' }) => {
     setDetailError('');
     setStatusFilter('');
     setPage(1);
+    setFrom('');
+    setTo('');
     setDetailLoading(true);
     try {
       const res = await api.get('/api/attendance/details', {
@@ -98,8 +103,11 @@ const SemesterAttendance = ({ studentId = '' }) => {
 
   const records = useMemo(() => {
     const list = detail?.records || [];
-    return statusFilter ? list.filter((r) => r.status === statusFilter) : list;
-  }, [detail, statusFilter]);
+    return list.filter((r) => {
+      const day = String(r.date).slice(0, 10);
+      return (!statusFilter || r.status === statusFilter) && (!from || day >= from) && (!to || day <= to);
+    });
+  }, [detail, statusFilter, from, to]);
   const pages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
   const pageRows = records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -108,13 +116,13 @@ const SemesterAttendance = ({ studentId = '' }) => {
     const st = detail?.statistics;
     return (
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-        <Button variant="secondary" size="sm" icon={FiArrowLeft} onClick={() => setCourse(null)}>Back to courses</Button>
+        <Button variant="secondary" size="sm" icon={FiArrowLeft} onClick={() => setCourse(null)}>Back to subjects</Button>
 
         <div className="card p-5">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                {semesters.find((s) => `${s.academicYear}|${s.semester}` === term)?.label || 'Semester'}
+                {semesters.find((s) => `${s.academicYear}|${s.semester}` === term)?.label || 'Academic year'}
               </p>
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{course.title}</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -136,6 +144,9 @@ const SemesterAttendance = ({ studentId = '' }) => {
         <div className="card p-0 overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Attendance History</h3>
+            {[['From', from, setFrom], ['To', to, setTo]].map(([l, v, set]) => (
+              <label key={l} className="text-xs text-slate-500">{l} <input type="date" value={v} onChange={(e) => { set(e.target.value); setPage(1); }} className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5" /></label>
+            ))}
             <select
               value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
               aria-label="Filter by status"
@@ -153,7 +164,7 @@ const SemesterAttendance = ({ studentId = '' }) => {
           ) : records.length === 0 ? (
             <div className="px-6 py-12 text-center">
               <FiInbox className="mx-auto text-3xl text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">{statusFilter ? 'No records with this status' : 'No attendance recorded yet'}</p>
+              <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">{statusFilter || from || to ? 'No records match these filters' : 'No attendance recorded yet'}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Lectures appear here once the teacher marks attendance. Unmarked lectures are not counted as absences.</p>
             </div>
           ) : (
@@ -162,17 +173,15 @@ const SemesterAttendance = ({ studentId = '' }) => {
                 <table className="min-w-full text-sm">
                   <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>
-                      {['Sr. No.', 'Student ID', 'Month', 'Year', 'Date', 'From', 'To', 'Subject', 'Status'].map((h) => <th key={h} className="px-4 py-2.5 text-left whitespace-nowrap">{h}</th>)}
+                      {['Sr. No.', 'Date', 'Lecture', 'From', 'To', 'Subject', 'Status'].map((h) => <th key={h} className="px-4 py-2.5 text-left whitespace-nowrap">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {pageRows.map((r, i) => (
                       <tr key={r._id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                         <td className="px-4 py-2.5 text-slate-500">{(page - 1) * PAGE_SIZE + i + 1}</td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">{r.studentId}</td>
-                        <td className="px-4 py-2.5">{r.month}</td>
-                        <td className="px-4 py-2.5">{r.year}</td>
                         <td className="px-4 py-2.5 whitespace-nowrap">{formatDate(r.date)}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">{r.periodNumber ? `Period ${r.periodNumber}` : '—'}</td>
                         <td className="px-4 py-2.5">{r.fromTime || '—'}</td>
                         <td className="px-4 py-2.5">{r.toTime || '—'}</td>
                         <td className="px-4 py-2.5">{r.subject || '—'}</td>
@@ -204,7 +213,7 @@ const SemesterAttendance = ({ studentId = '' }) => {
   return (
     <div className="space-y-4">
       <div className="card p-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100"><FiCalendar className="text-indigo-600 dark:text-indigo-400" /> Semester</div>
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100"><FiCalendar className="text-indigo-600 dark:text-indigo-400" /> Academic year</div>
         {semLoading ? (
           <SemesterPills semesters={[]} loading />
         ) : semesters.length === 0 && !error ? (
@@ -220,21 +229,31 @@ const SemesterAttendance = ({ studentId = '' }) => {
         ) : summary && summary.courses.length === 0 ? (
           <div className="py-10 text-center">
             <FiInbox className="mx-auto text-3xl text-slate-400" />
-            <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">No courses found</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">No subjects are registered for this class in the selected semester.</p>
+            <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">No subjects found</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">No subjects are registered for this class in this academic year.</p>
           </div>
         ) : summary ? (
           <>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {summary.student?.name} · {summary.class?.name}{summary.class?.academicYear ? ` · ${summary.class.academicYear}` : ''}
+              {summary.profile?.section?.name ? ` · Section ${summary.profile.section.name}` : ''} · ID {summary.student?.studentId} · Roll {summary.profile?.rollNumber || '—'}
             </p>
+            {summary.overall && (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <StatBox label="Overall" value={summary.overall.percentage === null ? 'No records' : `${summary.overall.percentage}%`} />
+                <StatBox label="Lectures" value={summary.overall.lectures} />
+                <StatBox label="Present" value={summary.overall.present} />
+                <StatBox label="Absent" value={summary.overall.absent} />
+                <StatBox label="Subjects" value={summary.courses.length} />
+              </div>
+            )}
 
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
-                    {['Sr. No.', 'Course Code', 'Course Title', 'Teacher Name', 'Lectures', 'Present', 'Absent', 'Percentage', 'Action'].map((h) => <th key={h} className="px-4 py-2.5 text-left whitespace-nowrap">{h}</th>)}
+                    {['Sr. No.', 'Subject Code', 'Subject', 'Teacher Name', 'Lectures', 'Present', 'Absent', 'Percentage', 'Action'].map((h) => <th key={h} className="px-4 py-2.5 text-left whitespace-nowrap">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>

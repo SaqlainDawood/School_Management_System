@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { FiCheck, FiX, FiSave, FiUsers, FiAlertTriangle, FiRotateCcw } from 'react-icons/fi';
 import ErrorState from '../common/ErrorState';
@@ -16,14 +16,14 @@ const OPTIONS = [
   { value: 'late', label: 'Late', on: 'bg-amber-500 border-amber-500 text-white' },
   { value: 'excused', label: 'Excused', on: 'bg-sky-600 border-sky-600 text-white' },
 ];
-const todayISO = () => new Date().toISOString().split('T')[0];
+const todayISO = () => new Date().toLocaleDateString('en-CA');
 
 /**
  * Take attendance for one class + subject + date (+ period).
  * Every student starts as "Not Marked". Nothing is saved as Absent unless a
  * person explicitly chooses Absent.
  */
-const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
+const AttendanceMarking = ({ assignments, periods = [], onSaved, requireTimetable = false }) => {
   const [key, setKey] = useState('');
   const [date, setDate] = useState(todayISO());
   const [periodKey, setPeriodKey] = useState('');
@@ -51,26 +51,34 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
     ? { number: chosenPeriod.periodNumber, startTime: chosenPeriod.startTime, endTime: chosenPeriod.endTime }
     : { number: manual.number ? Number(manual.number) : undefined, startTime: manual.startTime || undefined, endTime: manual.endTime || undefined };
 
+  const needsPeriod = requireTimetable && !periodKey;
+  const request = useRef(0);
+
   // Pre-select the timetable period when there is exactly one for this day
   useEffect(() => {
     setPeriodKey(periodOptions.length === 1 ? String(periodOptions[0].periodNumber) : '');
   }, [periodOptions]);
 
   const loadRoster = useCallback(async () => {
-    if (!selected) { setData(null); return; }
+    const id = ++request.current;
+    setData(null);
+    setLocal({});
+    setConfirm(null);
+    if (!selected || (periodOptions.length > 0 && !period.number)) { setLoading(false); return; }
     setLoading(true);
     setError('');
     try {
       const res = await api.get('/api/attendance/roster', {
         params: { classId: selected.classId, subjectId: selected.subjectId, date, periodNumber: period.number || undefined },
       });
+      if (id !== request.current) return;
       setData(res.data);
       setLocal(Object.fromEntries(res.data.roster.map((s) => [s._id, s.status])));
     } catch (err) {
-      setData(null);
+      if (id !== request.current) return;
       setError(err.response?.data?.message || 'Could not load the student list');
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.key, date, period.number]);
@@ -88,10 +96,13 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
 
   const setStatus = (id, status) => setLocal((prev) => ({ ...prev, [id]: prev[id] === status ? original[id] ?? null : status }));
   const markRemainingPresent = () => setLocal((prev) => Object.fromEntries(Object.entries(prev).map(([id, v]) => [id, v || 'present'])));
+  const markAll = (status) => setLocal(Object.fromEntries(data.roster.map((s) => [s._id, status])));
   const reset = () => setLocal({ ...original });
 
   const save = async (overwrite = false) => {
     if (changed.length === 0) { toast.info('There are no changes to save'); return; }
+    if (needsPeriod) { toast.error('Select a lecture first'); return; }
+    if (!overwrite && counts.notMarked > 0 && !window.confirm(`${counts.notMarked} student(s) are not marked and will not be recorded. Save anyway?`)) return;
     setSaving(true);
     try {
       const res = await api.post('/api/attendance/session', {
@@ -143,9 +154,9 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
             id="att-period" value={periodKey} disabled={!selected || saving} onChange={(e) => setPeriodKey(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-600/30 disabled:opacity-60"
           >
-            <option value="">No specific period</option>
+            <option value="">{periodOptions.length ? 'Select lecture' : 'No timetable lecture'}</option>
             {periodOptions.map((p) => <option key={p.periodNumber} value={p.periodNumber}>Period {p.periodNumber} · {p.startTime}–{p.endTime}</option>)}
-            <option value="manual">Enter manually…</option>
+            {periodOptions.length === 0 && <option value="manual">Enter manually…</option>}
           </select>
         </div>
         {periodKey === 'manual' && (
@@ -164,6 +175,9 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
         )}
       </div>
 
+      {selected && <p className="text-sm text-slate-600 dark:text-slate-300">Teacher: {selected.teacherName}</p>}
+      {selected && periodOptions.length === 0 && requireTimetable && <p className="text-sm text-amber-700 dark:text-amber-300">No lecture is timetabled for this subject on this day. Ask the administrator, or enter the period manually.</p>}
+
       {!selected ? (
         <EmptyState icon={FiUsers} title="Select a class and subject" description="Choose what you are teaching to see the student list for this session." />
       ) : loading ? (
@@ -173,7 +187,7 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
       ) : data && data.roster.length === 0 ? (
         <EmptyState icon={FiUsers} title="No students enrolled" description="There are no active students enrolled in this class." />
       ) : data ? (
-        <div className="card p-0 overflow-hidden">
+        <div className="card p-0">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{data.class.name} · {data.subject?.name}</h3>
@@ -186,7 +200,9 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
           </div>
 
           <div className="px-5 py-3 flex flex-wrap gap-2 border-b border-slate-100 dark:border-slate-800">
-            <Button size="sm" variant="secondary" icon={FiCheck} onClick={markRemainingPresent} disabled={saving || counts.notMarked === 0}>Mark unmarked as Present</Button>
+            <Button size="sm" variant="secondary" icon={FiCheck} onClick={markRemainingPresent} disabled={saving || counts.notMarked === 0}>Mark remaining present</Button>
+            <Button size="sm" variant="secondary" onClick={() => markAll('present')} disabled={saving}>Mark all present</Button>
+            <Button size="sm" variant="secondary" onClick={() => markAll('absent')} disabled={saving}>Mark all absent</Button>
             <Button size="sm" variant="ghost" icon={FiRotateCcw} onClick={reset} disabled={saving || changed.length === 0}>Undo changes</Button>
           </div>
 
@@ -197,6 +213,7 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
                 <li key={s._id} className="px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="min-w-0 flex items-center gap-3">
                     <span className="w-8 text-xs text-slate-400 text-right">{s.rollNumber}</span>
+                    {s.avatar ? <img src={s.avatar} alt="" className="w-8 h-8 rounded-full object-cover" /> : <span className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">{s.name.charAt(0)}</span>}
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{s.name}</p>
                       <p className="text-[11px] font-mono text-slate-500">{s.studentId}</p>
@@ -223,11 +240,11 @@ const AttendanceMarking = ({ assignments, periods = [], onSaved }) => {
             })}
           </ul>
 
-          <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900/40">
+          <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900 sticky bottom-0 rounded-b-xl">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {changed.length === 0 ? 'No unsaved changes. Students left as Not Marked are not recorded.' : `${changed.length} student${changed.length === 1 ? '' : 's'} to save. Students left as Not Marked are not recorded.`}
+              {data.class.name}, {data.subject?.name}, {date}{period.number ? `, period ${period.number}` : ''}. {data.roster.length} students: {counts.present} present, {counts.absent} absent, {counts.late} late, {counts.excused} excused, {counts.notMarked} not marked. {changed.length === 0 ? 'No unsaved changes. Students left as Not Marked are not recorded.' : `${changed.length} student${changed.length === 1 ? '' : 's'} to save. Students left as Not Marked are not recorded.`}
             </p>
-            <Button variant="primary" icon={FiSave} onClick={() => save(false)} loading={saving} disabled={changed.length === 0} className="w-full sm:w-auto">Save Attendance</Button>
+            <Button variant="primary" icon={FiSave} onClick={() => save(false)} loading={saving} disabled={changed.length === 0 || needsPeriod} className="w-full sm:w-auto">Save Attendance</Button>
           </div>
         </div>
       ) : null}

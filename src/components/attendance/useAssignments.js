@@ -1,14 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 
+/** Device-local YYYY-MM-DD, used only until the server sends the school's date. */
+const localToday = () => new Date().toLocaleDateString('en-CA');
+
 /**
- * The class + subject pairs a user may take attendance for.
- *  - teacher: only their own assignments (server-resolved from the login)
- *  - admin:   every class with the subjects that class offers
+ * Class + subject pairs the user may work with. The server decides:
+ * teachers get their own assignments, admins get every active pair.
  */
 const useAssignments = () => {
   const [assignments, setAssignments] = useState([]);
-  const [periods, setPeriods] = useState([]);
+  const [today, setToday] = useState(localToday);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -16,10 +18,9 @@ const useAssignments = () => {
     setLoading(true);
     setError('');
     try {
-      // The server returns own assignments to teachers and all of them to admins
       const res = await api.get('/api/attendance/my-sessions');
-      setAssignments((res.data.assignments || []).map((x) => ({ ...x, key: `${x.classId}:${x.subjectId}` })));
-      setPeriods(res.data.periods || []);
+      setAssignments((res.data.assignments || []).map((a) => ({ ...a, key: `${a.classId}:${a.subjectId}` })));
+      if (res.data.today) setToday(res.data.today);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load your classes and subjects');
     } finally {
@@ -29,7 +30,7 @@ const useAssignments = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  return { assignments, periods, loading, error, reload: load };
+  return { assignments, today, loading, error, reload: load };
 };
 
 export default useAssignments;

@@ -1,26 +1,47 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Field, inputClass } from './fields';
 
-const cls = 'w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-600/30 disabled:opacity-60';
-const label = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5';
+/** Class first, then only the subjects that belong to that class (and this user). */
+const AssignmentPicker = ({ assignments, value, onChange, disabled, teacherFilter = false }) => {
+  const [classId, setClassId] = useState(() => value.split(':')[0] || '');
+  const [teacherId, setTeacherId] = useState('');
 
-const AssignmentPicker = ({ assignments, value, onChange, disabled }) => {
-  const [classId, setClassId] = useState(value.split(':')[0] || '');
-  const classes = [...new Map(assignments.map((a) => [a.classId, a.className]))];
+  useEffect(() => { if (value) setClassId(value.split(':')[0]); }, [value]);
+
+  const teachers = [...new Map(assignments.filter((a) => a.teacherId).map((a) => [a.teacherId, a.teacherName || 'Teacher'])).entries()];
+  const pool = teacherId ? assignments.filter((a) => a.teacherId === teacherId) : assignments;
+  const classes = [...new Map(pool.map((a) => [a.classId, a.className])).entries()];
+  const subjects = pool.filter((a) => a.classId === classId);
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <label className={label}>Class
-        <select className={cls} value={classId} disabled={disabled} onChange={(e) => { setClassId(e.target.value); onChange(''); }}>
+    <>
+      {teacherFilter && (
+        <Field label="Teacher">
+          <select
+            className={inputClass} value={teacherId}
+            onChange={(e) => { setTeacherId(e.target.value); setClassId(''); onChange(''); }}
+          >
+            <option value="">All teachers</option>
+            {teachers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Class">
+        <select
+          className={inputClass} value={classId} disabled={disabled}
+          onChange={(e) => { if (onChange('') !== false) setClassId(e.target.value); }}
+        >
           <option value="">Select class</option>
           {classes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-      </label>
-      <label className={label}>Subject
-        <select className={cls} value={value} disabled={disabled || !classId} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Select subject</option>
-          {assignments.filter((a) => a.classId === classId).map((a) => <option key={a.key} value={a.key}>{a.subjectName}</option>)}
+      </Field>
+      <Field label="Subject">
+        <select className={inputClass} value={value} disabled={disabled || !classId} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{classId ? 'Select subject' : 'Select a class first'}</option>
+          {subjects.map((a) => <option key={a.key} value={a.key}>{a.subjectName}{a.subjectCode ? ` (${a.subjectCode})` : ''}</option>)}
         </select>
-      </label>
-    </div>
+      </Field>
+    </>
   );
 };
 

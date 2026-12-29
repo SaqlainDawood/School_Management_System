@@ -324,6 +324,22 @@ const EnrollStudent = () => {
             <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
               {result.emailSent ? 'A welcome email with these credentials was sent to the student.' : 'The welcome email could not be sent — share these credentials with the student directly. This password is shown only once.'}
             </p>
+            {result.parentAccount && (
+              <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-1 text-slate-900 dark:text-slate-100">
+                {result.parentAccount.error ? (
+                  <p className="text-amber-600">{result.parentAccount.error}</p>
+                ) : (
+                  <>
+                    <p>Parent ID: <code className="font-mono font-semibold">{result.parentAccount.parentId}</code></p>
+                    {result.parentAccount.linked ? (
+                      <p>Student linked to the existing parent account.</p>
+                    ) : (
+                      <p>Parent temporary password: <code className="font-mono font-semibold">{result.parentAccount.temporaryPassword}</code>. The parent can sign in with the Parent ID. It is shown only once.</p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">

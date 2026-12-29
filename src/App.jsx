@@ -44,6 +44,7 @@ import AdminDashboard from './pages/admin/Dashboard';
 import Students from './pages/admin/Students';
 import AdminStudentProfile from './pages/admin/StudentProfile';
 import EnrollStudent from './pages/admin/EnrollStudent';
+import AdminParents from './pages/admin/Parents';
 import CreateTeacher from './pages/admin/CreateTeacher';
 import AdminTeacherProfile from './pages/admin/TeacherProfile';
 import EditTeacher from './pages/admin/EditTeacher';
@@ -147,7 +148,7 @@ const App = () => {
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms-of-service" element={<TermsOfServicePage />} />
           </Route>
-
+          
           {/* Auth Routes */}
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
@@ -187,6 +188,7 @@ const App = () => {
           <Route path="students" element={<Students />} />
           <Route path="students/:id" element={<AdminStudentProfile />} />
           <Route path="student-enrollment" element={<EnrollStudent />} />
+          <Route path="parents" element={<AdminParents />} />
           <Route path="students/enroll" element={<Navigate to="/admin/student-enrollment" replace />} />
           <Route path="teachers" element={<Teachers />} />
           <Route path="teachers/create" element={<CreateTeacher />} />

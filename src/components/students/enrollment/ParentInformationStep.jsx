@@ -31,6 +31,20 @@ const ParentInformationStep = ({ form, errors, onChange }) => (
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">Optional. Saved as the student's emergency contact.</p>
     </FormSection>
+
+    <FormSection icon={FiUser} title="Parent Portal Access">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
+        <Select label="Create Parent Portal account" name="createParentAccount" value={form.createParentAccount} onChange={onChange} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+        {form.createParentAccount === 'yes' && (
+          <>
+            <Select label="Who should receive access?" name="portalGuardian" value={form.portalGuardian} onChange={onChange} options={[{ value: 'father', label: 'Father' }, { value: 'mother', label: 'Mother' }, { value: 'guardian', label: 'Other Guardian' }]} />
+            <Input label="Guardian Email (optional)" name="guardianEmail" type="email" value={form.guardianEmail} onChange={onChange} />
+            <Input label="Guardian Mobile Number" name="guardianMobile" type="tel" value={form.guardianMobile} onChange={onChange} />
+            <Input label="Existing Parent ID (sibling)" name="existingParentId" value={form.existingParentId} onChange={onChange} placeholder="PAR-2027-0001" helperText="Fill only to link this student to an existing parent" />
+          </>
+        )}
+      </div>
+    </FormSection>
   </div>
 );
 

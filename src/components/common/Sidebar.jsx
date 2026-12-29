@@ -48,6 +48,7 @@ const NAV_CONFIG = {
             { to: '/admin/student-enrollment', icon: FiUserPlus, label: 'Student Enrollment' },
           ],
         },
+        { to: '/admin/parents', icon: FiUsers, label: 'Parents' },
         {
           icon: FiUser,
           label: 'Teachers',

@@ -49,6 +49,7 @@ export const INITIAL_ENROLLMENT_FORM = () => ({
   fatherName: '', fatherPhone: '', fatherOccupation: '', fatherCnic: '',
   motherName: '', motherPhone: '',
   guardianName: '', guardianRelation: '', emergencyPhone: '',
+  createParentAccount: 'yes', portalGuardian: 'father', guardianEmail: '', guardianMobile: '', existingParentId: '',
   // Step 3
   studentId: '', rollNumber: '', class: '', sectionId: '',
   enrollmentDate: todayISO(), status: 'active',

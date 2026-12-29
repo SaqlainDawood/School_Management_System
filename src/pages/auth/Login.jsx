@@ -100,12 +100,12 @@ const Login = () => {
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-5">
         <Input
-          label="Email Address"
+          label="Email or Parent ID"
           name="email"
-          type="email"
+          type="text"
           value={formData.email}
           onChange={handleChange}
-          placeholder="you@school.edu"
+          placeholder="you@school.edu or PAR-2027-0001"
           required
           icon={FiMail}
           error={errors.email}
@@ -155,7 +155,7 @@ const Login = () => {
       </form>
 
       {/* Footer link */}
-      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      {/* <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Don't have an account?{' '}
         <Link
           to="/register"
@@ -163,7 +163,7 @@ const Login = () => {
         >
           Create one
         </Link>
-      </p>
+      </p> */}
     </motion.div>
   );
 };

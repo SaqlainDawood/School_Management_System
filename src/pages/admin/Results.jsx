@@ -228,10 +228,15 @@ const Results = () => {
       };
 
       if (editingResult) {
-        await api.put(`/api/results/${editingResult._id}`, submitData);
+        const id = editingResult.subjectId?._id || editingResult.subjectId;
+        const m = submitData.marks.find((x) => x.subject === id) || submitData.marks[0];
+        await api.put(`/api/results/${editingResult._id}`, { obtainedMarks: m.obtainedMarks, totalMarks: m.totalMarks, remarks: submitData.remarks });
         toast.success('Result ledger updated successfully');
       } else {
-        await api.post('/api/results', submitData);
+        // one record per subject; a blank mark stays pending
+        for (const m of submitData.marks.filter((x) => Number.isFinite(x.obtainedMarks))) {
+          await api.post('/api/results', { studentId: submitData.studentId, examId: submitData.examId, subjectId: m.subject, obtainedMarks: m.obtainedMarks, totalMarks: m.totalMarks, remarks: m.remarks || submitData.remarks });
+        }
         toast.success('Gradebook result recorded successfully');
       }
       setShowModal(false);
@@ -319,6 +324,23 @@ const Results = () => {
             </select>
           </div>
 
+          {filters.examId && (
+            <button
+              onClick={async () => {
+                if (!window.confirm('Publish all entered results of this exam to students?')) return;
+                try {
+                  const { data } = await api.put('/api/results/publish', { examId: filters.examId });
+                  toast.success(data.message);
+                  fetchResults();
+                } catch (err) {
+                  toast.error(err.response?.data?.message || 'Failed to publish results');
+                }
+              }}
+              className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline self-center font-medium"
+            >
+              Publish results
+            </button>
+          )}
           {(filters.classId || filters.examId) && (
             <button
               onClick={() => setFilters({ classId: '', examId: '' })}

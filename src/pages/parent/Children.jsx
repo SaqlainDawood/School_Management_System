@@ -17,41 +17,9 @@ import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import { card, Hero } from '../../components/parent/ParentUI';
 import Button from '../../components/forms/Button';
+import ChildProfile from '../../components/parent/ChildProfile';
 import api from '../../utils/api';
 import { formatDate, formatAddress } from '../../utils/helpers';
-
-const Section = ({ title, rows }) => {
-  const shown = rows.filter(([, v]) => v);
-  if (!shown.length) return null;
-  return (
-    <section className={card}>
-      <h2 className="font-bold text-slate-900 dark:text-white mb-4">{title}</h2>
-      <dl className="grid sm:grid-cols-2 gap-4">
-        {shown.map(([k, v]) => (
-          <div key={k}><dt className="text-xs uppercase tracking-wide text-slate-500">{k}</dt><dd className="mt-1 font-semibold text-slate-900 dark:text-slate-100 break-words">{v}</dd></div>
-        ))}
-      </dl>
-    </section>
-  );
-};
-
-const Profile = ({ child: c, onBack }) => (
-  <div className="space-y-5">
-    <Button variant="secondary" onClick={onBack}>Back to children</Button>
-    <header className={`${card} flex flex-wrap items-center gap-5`}>
-      {c.user?.avatar ? <img src={c.user.avatar} alt="" className="w-24 h-24 rounded-3xl object-cover" /> : <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-primary-600 to-indigo-700 text-white text-3xl font-bold grid place-items-center">{c.user?.name?.charAt(0) || 'S'}</div>}
-      <div className="flex-1 min-w-[12rem]">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{c.user?.name}</h1>
-        <p className="text-slate-500">{[c.class?.name, c.section && `Section ${c.section}`, c.studentId].filter(Boolean).join(' · ')}</p>
-      </div>
-      <StatusBadge status={c.status || 'active'} />
-    </header>
-    <Section title="Personal information" rows={[['Full name', c.user?.name], ['Date of birth', c.dateOfBirth && formatDate(c.dateOfBirth)], ['Gender', c.gender], ['Blood group', c.bloodGroup], ['Phone', c.phone], ['Address', formatAddress(c.address?.current || c.address || c.user?.address)]]} />
-    <Section title="Parents and emergency contact" rows={[["Father's name", c.fatherName], ["Father's contact", c.fatherPhone], ["Mother's name", c.motherName], ["Mother's contact", c.motherPhone], ['Emergency contact', c.emergencyContact?.name], ['Relationship', c.emergencyContact?.relation], ['Emergency number', c.emergencyContact?.phone]]} />
-    <Section title="Academic information" rows={[['Class', c.class?.name], ['Section', c.section], ['Roll number', c.rollNumber], ['Admission number', c.studentId], ['Enrolled on', c.enrollmentDate && formatDate(c.enrollmentDate)]]} />
-    <Section title="Medical information" rows={[['Allergies', [].concat(c.medicalInfo?.allergies || []).join(', ')], ['Medications', [].concat(c.medicalInfo?.medications || []).join(', ')], ['Emergency notes', c.medicalInfo?.emergencyNotes]]} />
-  </div>
-);
 
 const ParentChildren = () => {
   const [children, setChildren] = useState([]);
@@ -76,7 +44,7 @@ const ParentChildren = () => {
   };
 
   if (loading) return <Loader />;
-  if (viewingChild) return <Profile child={viewingChild} onBack={() => setViewingChild(null)} />;
+  if (viewingChild) return <ChildProfile child={viewingChild} onBack={() => setViewingChild(null)} />;
 
   return (
     <div className="space-y-6">

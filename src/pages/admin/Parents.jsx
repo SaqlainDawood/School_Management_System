@@ -33,7 +33,7 @@ const Parents = () => {
     setSaving(true);
     try {
       const res = await api.post('/api/parents/for-student', form);
-      setMessage(`Parent created. Parent ID ${res.data.parentId}, temporary password ${res.data.temporaryPassword} (shown once)`);
+      setMessage(`Parent created. Parent ID ${res.data.parentId}, temporary password ${res.data.temporaryPassword} (shown once)${res.data.emailSent ? '. Emailed to the parent.' : '. No email was sent.'}`);
       setForm(empty);
       load();
     } catch (err) {
@@ -55,7 +55,7 @@ const Parents = () => {
     } else if (!window.confirm(`${action} ${p.user?.name}?`)) return;
     try {
       const res = await api.post(`/api/parents/${p._id}/manage`, { action, studentId });
-      setMessage(res.data.temporaryPassword ? `Parent ID ${res.data.parentId}, new password ${res.data.temporaryPassword} (shown once)` : 'Saved');
+      setMessage(res.data.temporaryPassword ? `Parent ID ${res.data.parentId}, new password ${res.data.temporaryPassword} (shown once)${res.data.emailSent ? '. Emailed to the parent.' : '. No email was sent.'}` : 'Saved');
       load();
     } catch (e) {
       setMessage(e.response?.data?.message || 'The action could not be completed');

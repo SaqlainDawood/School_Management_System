@@ -334,7 +334,7 @@ const EnrollStudent = () => {
                     {result.parentAccount.linked ? (
                       <p>Student linked to the existing parent account.</p>
                     ) : (
-                      <p>Parent temporary password: <code className="font-mono font-semibold">{result.parentAccount.temporaryPassword}</code>. The parent can sign in with the Parent ID. It is shown only once.</p>
+                      <p>Parent temporary password: <code className="font-mono font-semibold">{result.parentAccount.temporaryPassword}</code>. The parent can sign in with the Parent ID. It is shown only once. {result.parentAccount.emailSent ? 'These details were also emailed to the parent.' : 'No email was sent to the parent.'}</p>
                     )}
                   </>
                 )}

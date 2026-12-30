@@ -10,7 +10,7 @@ const TONES = {
   emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
 };
 
-const Item = ({ icon: Icon, label, value, tone, wide }) => (
+export const Item = ({ icon: Icon, label, value, tone, wide }) => (
   <div className={`flex gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${wide ? 'sm:col-span-full' : ''}`}>
     <span className={`grid place-items-center w-9 h-9 shrink-0 rounded-lg ${TONES[tone]}`}><Icon size={16} /></span>
     <div className="min-w-0">
@@ -20,7 +20,7 @@ const Item = ({ icon: Icon, label, value, tone, wide }) => (
   </div>
 );
 
-const Panel = ({ icon: Icon, title, hint, tone, className = '', children }) => (
+export const Panel = ({ icon: Icon, title, hint, tone, className = '', children }) => (
   <section className={`${card} ${className}`}>
     <div className="flex items-center gap-3 pb-4 mb-3 border-b border-slate-100 dark:border-slate-800">
       <span className={`grid place-items-center w-10 h-10 rounded-xl ${TONES[tone]}`}><Icon size={18} /></span>

@@ -154,8 +154,8 @@ const Login = () => {
         </Button>
       </form>
 
-      {/* Footer link */}
-      {/* <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      {/* Footer link
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Don't have an account?{' '}
         <Link
           to="/register"

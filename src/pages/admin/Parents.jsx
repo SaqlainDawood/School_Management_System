@@ -4,7 +4,11 @@ import PageHeader from '../../components/common/PageHeader';
 
 const box = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm';
 
+const empty = { studentId: '', name: '', relationship: 'father', phone: '', email: '' };
+
 const Parents = () => {
+  const [form, setForm] = useState(empty);
+  const [saving, setSaving] = useState(false);
   const [data, setData] = useState({ parents: [], total: 0, pages: 1 });
   const [filter, setFilter] = useState({ search: '', status: '', page: 1 });
   const [message, setMessage] = useState('');
@@ -23,6 +27,25 @@ const Parents = () => {
   }, [filter]);
 
   useEffect(() => { load(); }, [load]);
+
+  const create = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await api.post('/api/parents/for-student', form);
+      setMessage(`Parent created. Parent ID ${res.data.parentId}, temporary password ${res.data.temporaryPassword} (shown once)`);
+      setForm(empty);
+      load();
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'The parent account could not be created');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const field = (name, label, required) => (
+    <input className={box} aria-label={label} placeholder={label} required={required} value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
+  );
 
   const act = async (p, action) => {
     let studentId;
@@ -48,6 +71,19 @@ const Parents = () => {
           <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
         </select>
       </div>
+      <form onSubmit={create} className={`${box} space-y-2`}>
+        <h2 className="font-semibold">Create parent for an enrolled student</h2>
+        <div className="grid gap-2 md:grid-cols-3">
+          {field('studentId', 'Student ID, e.g. STU-2627-01', true)}
+          {field('name', 'Parent full name', true)}
+          <select className={box} aria-label="Relationship" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
+            <option value="father">Father</option><option value="mother">Mother</option><option value="guardian">Other Guardian</option>
+          </select>
+          {field('phone', 'Mobile number')}
+          {field('email', 'Email (optional)')}
+          <button type="submit" disabled={saving} className="rounded-lg bg-indigo-600 text-white px-3 py-2 disabled:opacity-50">{saving ? 'Creating…' : 'Create parent'}</button>
+        </div>
+      </form>
       {message && <p className={box} role="status">{message}</p>}
       <div className={`${box} overflow-x-auto`}>
         <table className="w-full text-left">

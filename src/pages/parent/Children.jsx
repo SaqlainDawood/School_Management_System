@@ -66,7 +66,7 @@ const ParentChildren = () => {
               <div>
                 <div className="flex items-start gap-4 mb-5">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 flex items-center justify-center text-white text-2xl font-bold shadow-md">
-                    {child.user?.name?.charAt(0) || 'S'}
+                    {child.user?.avatar ? <img src={child.user.avatar} alt={child.user.name} className="w-full h-full rounded-[inherit] object-cover" /> : child.user?.name?.charAt(0) || 'S'}
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center justify-between">

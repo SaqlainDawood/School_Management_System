@@ -40,7 +40,10 @@ const Group = ({ title, children }) => (
   </div>
 );
 
-const ChildProfile = ({ child: c, onBack }) => {
+const toText = (v) => [].concat(v || []).map((x) => (typeof x === 'object' ? Object.entries(x).filter(([k]) => k !== '_id').map(([, y]) => y).filter(Boolean).join(', ') : x)).filter(Boolean).join('; ');
+
+const ChildProfile = ({ child: c, onBack, onEdit }) => {
+  const history = [['Academic history', toText(c.academicHistory)], ['Achievements', toText(c.achievements)], ['Extracurricular', toText(c.extracurricular)]].filter(([, v]) => v);
   const address = formatAddress(c.address?.current || c.address || c.user?.address);
   const gender = c.gender && c.gender.charAt(0).toUpperCase() + c.gender.slice(1);
   const medical = [
@@ -51,9 +54,12 @@ const ChildProfile = ({ child: c, onBack }) => {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162033] px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:text-primary-600 hover:shadow transition">
+      {onBack && <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162033] px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:text-primary-600 hover:shadow transition">
         <FiArrowLeft /> Back to children
-      </button>
+      </button>}
+      {onEdit && (
+        <button type="button" onClick={onEdit} className="rounded-full bg-primary-600 text-white px-5 py-2 text-sm font-semibold shadow-sm hover:shadow transition">Edit profile</button>
+      )}
 
       <header className={`${card} !p-0 overflow-hidden`}>
         <div className="h-28 bg-gradient-to-r from-[#0f172a] via-indigo-900 to-primary-600" />
@@ -84,8 +90,12 @@ const ChildProfile = ({ child: c, onBack }) => {
             <Item tone="indigo" icon={FiCalendar} label="Date of birth" value={c.dateOfBirth && formatDate(c.dateOfBirth)} />
             <Item tone="indigo" icon={FiUsers} label="Gender" value={gender} />
             <Item tone="indigo" icon={FiDroplet} label="Blood group" value={c.bloodGroup} />
-            <Item tone="indigo" icon={FiPhone} label="Phone number" value={c.phone} />
+            <Item tone="indigo" icon={FiPhone} label="Phone number" value={c.phone || c.user?.phone} />
+            <Item tone="indigo" icon={FiUser} label="Email" value={c.user?.email?.endsWith('@noemail.invalid') ? '' : c.user?.email} />
+            <Item tone="indigo" icon={FiMapPin} label="Nationality" value={c.nationality} />
+            <Item tone="indigo" icon={FiHeart} label="Religion" value={c.religion} />
             <Item tone="indigo" icon={FiMapPin} label="Address" value={address} wide />
+            {c.address?.permanent && <Item tone="indigo" icon={FiMapPin} label="Permanent address" value={formatAddress(c.address.permanent)} wide />}
           </dl>
         </Panel>
 
@@ -105,6 +115,7 @@ const ChildProfile = ({ child: c, onBack }) => {
           <Group title="Father">
             <Item tone="emerald" icon={FiUser} label="Name" value={c.fatherName} />
             <Item tone="emerald" icon={FiPhone} label="Contact number" value={c.fatherPhone} />
+            <Item tone="emerald" icon={FiAward} label="Occupation" value={c.fatherOccupation} />
           </Group>
           <Group title="Mother">
             <Item tone="emerald" icon={FiUser} label="Name" value={c.motherName} />
@@ -117,6 +128,14 @@ const ChildProfile = ({ child: c, onBack }) => {
           </Group>
         </div>
       </Panel>
+
+      {history.length > 0 && (
+        <Panel icon={FiAward} title="History and activities" hint="Previous record" tone="violet">
+          <dl className="grid sm:grid-cols-3 gap-1">
+            {history.map(([l, v]) => <Item key={l} tone="violet" icon={FiAward} label={l} value={v} />)}
+          </dl>
+        </Panel>
+      )}
 
       {medical.length > 0 && (
         <Panel icon={FiActivity} title="Medical information" hint="Health notes on record" tone="emerald">

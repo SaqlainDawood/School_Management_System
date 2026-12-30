@@ -1,5 +1,6 @@
 import React from 'react';
-import ChildRecords, { card } from '../../components/common/ChildRecords';
+import ChildRecords from '../../components/common/ChildRecords';
+import { card, Stat, Progress } from '../../components/parent/ParentUI';
 
 const money = (n) => `Rs ${Number(n || 0).toLocaleString()}`;
 const paidOf = (f) => (f.status === 'paid' ? f.amount : f.paidAmount || 0);
@@ -12,10 +13,9 @@ const view = (fees) => {
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[['Total', sum(active, (f) => f.amount)], ['Paid', sum(active, paidOf)], ['Outstanding', sum(active, dueOf)], ['Overdue', sum(active.filter(isOverdue), dueOf)]].map(([l, v]) => (
-          <div key={l} className={card}><p className="text-sm text-slate-500">{l}</p><p className="text-2xl font-bold">{money(v)}</p></div>
-        ))}
+        {[['Total', sum(active, (f) => f.amount)], ['Paid', sum(active, paidOf)], ['Outstanding', sum(active, dueOf)], ['Overdue', sum(active.filter(isOverdue), dueOf)]].map(([l, v]) => <Stat key={l} label={l} value={money(v)} />)}
       </div>
+      {sum(active, (f) => f.amount) > 0 && <Progress label="Payment progress" percent={(sum(active, paidOf) / sum(active, (f) => f.amount)) * 100} />}
       <section className={`${card} overflow-x-auto`}>
         {fees.length ? (
           <table className="w-full text-sm text-left">

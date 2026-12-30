@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import PageHeader from '../../components/common/PageHeader';
+import { card, Hero, Stat, Progress, Empty as EmptyState } from '../../components/parent/ParentUI';
 import Loader from '../../components/common/Loader';
-import EmptyState from '../../components/common/EmptyState';
 import api from '../../utils/api';
 
-const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5';
 const COLORS = ['#4f46e5', '#f59e0b', '#e11d48', '#0d9488'];
 const money = (n) => `Rs ${Number(n || 0).toLocaleString()}`;
 const sum = (list, pick) => list.reduce((t, x) => t + pick(x), 0);
@@ -64,17 +62,17 @@ const ParentDashboard = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={`Welcome back, ${data.parent.user?.name || JSON.parse(localStorage.getItem('user') || '{}').name || 'Parent'}`} subtitle={`Parent ID: ${data.parent.parentId || 'not assigned yet'}`} />
+      <Hero title={`Welcome back, ${data.parent.user?.name || JSON.parse(localStorage.getItem('user') || '{}').name || 'Parent'}`} subtitle={`Parent ID: ${data.parent.parentId || 'not assigned yet'}`} />
       <div className="flex flex-wrap gap-2">
         {[{ _id: 'all', label: 'All children' }, ...data.childrenStats.map(({ child }) => ({ _id: child._id, label: `${child.user?.name} (${child.class?.name || 'No class'})` }))].map((o) => (
           <button key={o._id} type="button" aria-pressed={selected === o._id} onClick={() => setSelected(o._id)} className={`rounded-full px-4 py-2 text-sm border ${selected === o._id ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700'}`}>{o.label}</button>
         ))}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        {stats.map(([label, value]) => (
-          <div key={label} className={card}><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold mt-1">{value}</p></div>
-        ))}
+        {stats.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
       </div>
+      {days > 0 && <Progress label="Overall attendance" percent={((att('presentDays') + att('lateDays')) / days) * 100} />}
+      {fee('totalFees') > 0 && <Progress label="Fees paid" percent={(fee('paidFees') / fee('totalFees')) * 100} />}
       <div className="grid lg:grid-cols-2 gap-4">
         <Donut title="Attendance records" empty="No attendance has been marked yet." data={[{ name: 'Present', value: att('presentDays') }, { name: 'Late', value: att('lateDays') }, { name: 'Absent', value: att('absentDays') }, { name: 'Leave', value: att('leaveDays') }]} />
         <Donut title="Fees" empty="No fee records yet." data={[{ name: 'Paid', value: fee('paidFees') }, { name: 'Outstanding', value: fee('pendingFees') }]} />

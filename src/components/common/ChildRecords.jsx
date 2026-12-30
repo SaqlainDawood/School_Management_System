@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import PageHeader from './PageHeader';
 import Loader from './Loader';
-import EmptyState from './EmptyState';
+import { card, Hero, Empty as EmptyState } from '../parent/ParentUI';
 import api from '../../utils/api';
 
-export const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5';
+export { card };
 
 // Child picker plus loading of one child's records
 const ChildRecords = ({ title, type, field, children: render }) => {
@@ -40,7 +39,7 @@ const ChildRecords = ({ title, type, field, children: render }) => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={title} />
+      <Hero title={title} subtitle="Records for your linked children" />
       <select aria-label="Child" className={card} value={childId} onChange={(e) => setChildId(e.target.value)}>
         {list.map((c) => <option key={c._id} value={c._id}>{c.user?.name} ({c.class?.name || 'No class'})</option>)}
       </select>

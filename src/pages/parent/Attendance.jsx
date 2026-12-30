@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import ChildRecords, { card } from '../../components/common/ChildRecords';
+import ChildRecords from '../../components/common/ChildRecords';
+import { card, Stat, Progress } from '../../components/parent/ParentUI';
 
 const LABELS = { present: 'Present', late: 'Late', absent: 'Absent', excused: 'Leave', holiday: 'Holiday' };
 
@@ -29,10 +30,9 @@ const View = ({ rows }) => {
         </select>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {[['Attendance', rate], ['Present', count('present')], ['Late', count('late')], ['Absent', count('absent')], ['Leave', count('excused')]].map(([l, v]) => (
-          <div key={l} className={card}><p className="text-sm text-slate-500">{l}</p><p className="text-2xl font-bold">{v}</p></div>
-        ))}
+        {[['Attendance', rate], ['Present', count('present')], ['Late', count('late')], ['Absent', count('absent')], ['Leave', count('excused')]].map(([l, v]) => <Stat key={l} label={l} value={v} />)}
       </div>
+      {counted.length > 0 && <Progress label="Attendance rate" percent={((count('present') + count('late')) / counted.length) * 100} />}
       {!!months.length && (
         <section className={card}>
           <h2 className="font-semibold mb-2">Monthly attendance</h2>

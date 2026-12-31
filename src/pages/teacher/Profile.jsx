@@ -23,7 +23,7 @@ import Input from '../../components/forms/Input';
 import Button from '../../components/forms/Button';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
-import TeacherDetails from '../../components/teacher/TeacherDetails';
+import TeacherDetails from '../../components/teachers/registration/TeacherDetails';
 import { formatAddress, formatDate } from '../../utils/helpers';
 import {
   HeroAcademicGraphic,

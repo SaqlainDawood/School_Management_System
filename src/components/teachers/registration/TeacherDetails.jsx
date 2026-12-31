@@ -1,8 +1,8 @@
 import React from 'react';
 import { FiUser, FiBookOpen, FiPhone } from 'react-icons/fi';
-import { Item, Panel } from '../parent/ChildProfile';
-import { card } from '../parent/ParentUI';
-import { formatDate, formatAddress } from '../../utils/helpers';
+import { Item, Panel } from '../../parent/ChildProfile';
+import { card } from '../../parent/ParentUI';
+import { formatDate, formatAddress } from '../../../utils/helpers';
 
 const names = (list) => (list || []).map((x) => x.name).filter(Boolean).join(', ');
 

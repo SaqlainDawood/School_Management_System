@@ -1,220 +1,70 @@
-import React, { useState, useEffect } from 'react';
-import {
-  FiClock,
-  FiCalendar,
-  FiUser,
-  FiCheckCircle,
-  FiXCircle,
-  FiBarChart2,
-} from 'react-icons/fi';
-import PageHeader from '../../components/common/PageHeader';
-import StatsCard from '../../components/dashboard/StatsCard';
-import SectionCard from '../../components/common/SectionCard';
-import StatusBadge from '../../components/common/StatusBadge';
-import Select from '../../components/forms/Select';
-import Loader from '../../components/common/Loader';
-import EmptyState from '../../components/common/EmptyState';
-import api from '../../utils/api';
-import { formatDate } from '../../utils/helpers';
+import React, { useState } from 'react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+import ChildRecords from '../../components/common/ChildRecords';
+import { card, Stat, Progress } from '../../components/parent/ParentUI';
 
-const ParentAttendance = () => {
-  const [children, setChildren] = useState([]);
-  const [selectedChild, setSelectedChild] = useState('');
-  const [attendance, setAttendance] = useState([]);
-  const [statistics, setStatistics] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [fetchingRecords, setFetchingRecords] = useState(false);
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
-  const [year, setYear] = useState(new Date().getFullYear());
+const LABELS = { present: 'Present', late: 'Late', absent: 'Absent', excused: 'Leave', holiday: 'Holiday' };
 
-  useEffect(() => {
-    fetchChildren();
-  }, []);
-
-  useEffect(() => {
-    if (selectedChild) fetchAttendance();
-  }, [selectedChild, month, year]);
-
-  const fetchChildren = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get('/api/parents/dashboard');
-      const kids = response.data?.dashboard?.parent?.children || [];
-      setChildren(kids);
-      if (kids.length > 0) setSelectedChild(kids[0]._id);
-    } catch (error) {
-      console.error('Error fetching children:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchAttendance = async () => {
-    try {
-      setFetchingRecords(true);
-      const response = await api.get(
-        `/api/parents/child/${selectedChild}/attendance`,
-        { params: { month, year } }
-      );
-      setAttendance(response.data?.attendance || []);
-      setStatistics(response.data?.statistics || {});
-    } catch (error) {
-      console.error('Error fetching attendance:', error);
-      setAttendance([]);
-      setStatistics({});
-    } finally {
-      setFetchingRecords(false);
-    }
-  };
-
-  const monthOptions = [
-    { value: 1, label: 'January' },
-    { value: 2, label: 'February' },
-    { value: 3, label: 'March' },
-    { value: 4, label: 'April' },
-    { value: 5, label: 'May' },
-    { value: 6, label: 'June' },
-    { value: 7, label: 'July' },
-    { value: 8, label: 'August' },
-    { value: 9, label: 'September' },
-    { value: 10, label: 'October' },
-    { value: 11, label: 'November' },
-    { value: 12, label: 'December' },
-  ];
-
-  const yearOptions = [
-    { value: 2025, label: '2025' },
-    { value: 2026, label: '2026' },
-    { value: 2027, label: '2027' },
-  ];
-
-  if (loading) return <Loader />;
+const View = ({ rows }) => {
+  const [month, setMonth] = useState('');
+  const [status, setStatus] = useState('');
+  const inMonth = rows.filter((r) => !month || r.date.slice(0, 7) === month);
+  const counted = inMonth.filter((r) => r.status !== 'holiday');
+  const count = (s) => inMonth.filter((r) => r.status === s).length;
+  const rate = counted.length ? `${(((count('present') + count('late')) / counted.length) * 100).toFixed(1)}%` : 'No records';
+  const months = Object.values(rows.reduce((map, r) => {
+    const key = r.date.slice(0, 7);
+    map[key] = map[key] || { month: key, Present: 0, Late: 0, Absent: 0, Leave: 0 };
+    if (r.status !== 'holiday') map[key][LABELS[r.status]] += 1;
+    return map;
+  }, {})).sort((a, b) => a.month.localeCompare(b.month));
+  const table = inMonth.filter((r) => !status || r.status === status);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Children Attendance"
-        subtitle="Track classroom presence and monthly roll call records"
-        breadcrumbs={[
-          { label: 'Parent', href: '/parent/dashboard' },
-          { label: 'Attendance' },
-        ]}
-      />
-
-      {children.length === 0 ? (
-        <EmptyState
-          icon={FiUser}
-          title="No Students Linked"
-          description="No students are associated with this guardian profile."
-        />
-      ) : (
-        <>
-          {/* Filters Bar */}
-          <div className="card p-4 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-wrap items-center gap-4">
-            <Select
-              label="Select Student"
-              name="child"
-              value={selectedChild}
-              onChange={(e) => setSelectedChild(e.target.value)}
-              options={children.map((c) => ({
-                value: c._id,
-                label: `${c.user?.name || 'Student'} (${c.class?.name || 'Class'})`,
-              }))}
-              className="w-64"
-              icon={FiUser}
-            />
-            <Select
-              label="Month"
-              name="month"
-              value={month}
-              onChange={(e) => setMonth(parseInt(e.target.value, 10))}
-              options={monthOptions}
-              className="w-40"
-            />
-            <Select
-              label="Year"
-              name="year"
-              value={year}
-              onChange={(e) => setYear(parseInt(e.target.value, 10))}
-              options={yearOptions}
-              className="w-32"
-            />
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatsCard
-              title="Total Days"
-              value={statistics.totalDays || 0}
-              icon={FiClock}
-              color="primary"
-            />
-            <StatsCard
-              title="Present Days"
-              value={statistics.presentDays || 0}
-              icon={FiCheckCircle}
-              color="success"
-            />
-            <StatsCard
-              title="Absences"
-              value={statistics.absentDays || 0}
-              icon={FiXCircle}
-              color="danger"
-            />
-            <StatsCard
-              title="Attendance Rate"
-              value={`${statistics.attendancePercentage || 0}%`}
-              icon={FiBarChart2}
-              color={statistics.attendancePercentage >= 75 ? 'success' : 'warning'}
-            />
-          </div>
-
-          {/* Attendance Table */}
-          <SectionCard
-            title="Attendance Log"
-            subtitle={`Monthly register for ${children.find((c) => c._id === selectedChild)?.user?.name || 'Selected Student'}`}
-          >
-            {fetchingRecords ? (
-              <Loader />
-            ) : attendance.length === 0 ? (
-              <EmptyState
-                icon={FiCalendar}
-                title="No attendance entries"
-                description="No roll-call sessions recorded for this student in the chosen month."
-              />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Session / Subject</th>
-                      <th className="py-3 px-4">Roll Call Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                    {attendance.map((record, index) => (
-                      <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
-                          {formatDate(record.date)}
-                        </td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                          {record.subject?.name || 'Daily Roll Call'}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusBadge status={record.status || 'present'} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </SectionCard>
-        </>
+    <>
+      <div className="flex flex-wrap gap-2">
+        <input type="month" aria-label="Month" className={card} value={month} onChange={(e) => setMonth(e.target.value)} />
+        <select aria-label="Status" className={card} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {Object.entries(LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {[['Attendance', rate], ['Present', count('present')], ['Late', count('late')], ['Absent', count('absent')], ['Leave', count('excused')]].map(([l, v]) => <Stat key={l} label={l} value={v} />)}
+      </div>
+      {counted.length > 0 && <Progress label="Attendance rate" percent={((count('present') + count('late')) / counted.length) * 100} />}
+      {!!months.length && (
+        <section className={card}>
+          <h2 className="font-semibold mb-2">Monthly attendance</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={months}><XAxis dataKey="month" /><YAxis allowDecimals={false} /><Tooltip /><Legend />
+              <Bar dataKey="Present" stackId="a" fill="#4f46e5" /><Bar dataKey="Late" stackId="a" fill="#f59e0b" />
+              <Bar dataKey="Absent" stackId="a" fill="#e11d48" /><Bar dataKey="Leave" stackId="a" fill="#0d9488" />
+            </BarChart>
+          </ResponsiveContainer>
+        </section>
       )}
-    </div>
+      <section className={`${card} overflow-x-auto`}>
+        {table.length ? (
+          <table className="w-full text-sm text-left">
+            <thead><tr>{['Date', 'Subject', 'Status', 'Remarks'].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+            <tbody>
+              {table.map((r) => (
+                <tr key={r._id} className="border-t border-slate-200 dark:border-slate-800">
+                  <td className="p-2">{new Date(r.date).toLocaleDateString()}</td><td className="p-2">{r.subject?.name || 'Not specified'}</td>
+                  <td className="p-2">{LABELS[r.status]}</td><td className="p-2">{r.reason || ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p>No attendance records for this selection.</p>}
+      </section>
+    </>
   );
 };
 
-export default ParentAttendance;
+const Attendance = () => (
+  <ChildRecords title="Attendance" type="attendance" field="attendance">{(rows) => <View rows={rows} />}</ChildRecords>
+);
+
+export default Attendance;

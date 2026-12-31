@@ -22,6 +22,8 @@ import { toast } from 'react-toastify';
 import Input from '../../components/forms/Input';
 import Button from '../../components/forms/Button';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../utils/api';
+import TeacherDetails from '../../components/teachers/registration/TeacherDetails';
 import { formatAddress, formatDate } from '../../utils/helpers';
 import {
   HeroAcademicGraphic,
@@ -106,6 +108,16 @@ const TeacherProfile = () => {
   const userUID = user?._id || user?.id || '6ae4203ff11e07ef107688a8c';
   const displayUID = userUID.length > 8 ? userUID.slice(-6).toUpperCase() : userUID.toUpperCase();
 
+  const [teacher, setTeacher] = useState(null);
+  useEffect(() => {
+    if (editMode) return;
+    api.get('/api/teachers/me/profile')
+      .then((res) => setTeacher(res.data.teacher))
+      .catch(() => setTeacher(null));
+  }, [editMode]);
+
+  if (!editMode && teacher) return <TeacherDetails teacher={teacher} onEdit={() => setEditMode(true)} />;
+
   return (
     <div className="space-y-6">
       {/* ── Top Header Section (Matching Screenshot) ── */}
@@ -153,7 +165,7 @@ const TeacherProfile = () => {
             {/* Double-Ring Avatar with Online Indicator */}
             <div className="relative shrink-0">
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center text-3xl sm:text-4xl font-extrabold border-4 border-white/20 shadow-2xl">
-                {initial}
+                {user?.avatar ? <img src={user.avatar} alt="" className="w-full h-full rounded-full object-cover" /> : initial}
               </div>
               <span
                 className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-sm"

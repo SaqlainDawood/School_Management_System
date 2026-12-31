@@ -1,0 +1,27 @@
+User-agent: *
+Allow: /
+Allow: /features
+Allow: /solutions
+Allow: /about
+Allow: /faq
+Allow: /contact
+Allow: /request-demo
+Allow: /privacy-policy
+Allow: /terms-of-service
+
+# Prevent private application and authentication routes from being indexed
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /profile
+Disallow: /admin/
+Disallow: /teacher/
+Disallow: /student/
+Disallow: /parent/
+Disallow: /coordinator/
+Disallow: /examination/
+Disallow: /superadmin/
+Disallow: /unauthorized
+
+Sitemap: /sitemap.xml

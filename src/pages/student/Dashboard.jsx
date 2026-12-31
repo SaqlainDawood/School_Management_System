@@ -21,6 +21,7 @@ import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import StatusBadge from '../../components/common/StatusBadge';
+import StudentSchedule from '../../components/dashboard/StudentSchedule';
 
 const StudentDashboard = () => {
   const { user } = useAuth();
@@ -78,7 +79,7 @@ const StudentDashboard = () => {
             className="btn btn-primary inline-flex items-center gap-2"
           >
             <FiCalendar className="text-lg" />
-            <span>View Schedule</span>
+            <span>My Timetable</span>
           </button>
         }
       />
@@ -179,6 +180,13 @@ const StudentDashboard = () => {
           </div>
         </section>
       )}
+
+      {/* Today's Classes Schedule */}
+      <StudentSchedule
+        compactTodayOnly
+        showViewFullButton
+        studentProfile={studentData}
+      />
 
       {/* Quick Navigation Modules */}
       <div>

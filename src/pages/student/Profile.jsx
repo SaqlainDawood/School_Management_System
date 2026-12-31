@@ -26,6 +26,7 @@ import Loader from '../../components/common/Loader';
 import api from '../../utils/api';
 import { formatDate, formatAddress } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
+import ChildProfile from '../../components/parent/ChildProfile';
 import {
   HeroAcademicGraphic,
   CapScroll3DIcon,
@@ -168,6 +169,7 @@ const StudentProfile = () => {
   };
 
   if (loading) return <Loader />;
+  if (!editMode && student) return <ChildProfile child={student} onEdit={() => setEditMode(true)} />;
 
   const initial = student?.user?.name?.charAt(0)?.toUpperCase() || user?.name?.charAt(0)?.toUpperCase() || 'S';
   const studentName = student?.user?.name || user?.name || 'Muhammad Subhan';
@@ -227,7 +229,7 @@ const StudentProfile = () => {
             {/* Double-Ring Avatar with Online Indicator */}
             <div className="relative shrink-0">
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center text-3xl sm:text-4xl font-extrabold border-4 border-white/20 shadow-2xl">
-                {initial}
+                {student?.user?.avatar ? <img src={student.user.avatar} alt="" className="w-full h-full rounded-full object-cover" /> : initial}
               </div>
               <span
                 className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-sm"

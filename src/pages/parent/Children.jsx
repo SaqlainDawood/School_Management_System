@@ -11,13 +11,13 @@ import {
   FiCalendar,
   FiEye,
 } from 'react-icons/fi';
-import PageHeader from '../../components/common/PageHeader';
 import SectionCard from '../../components/common/SectionCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import Loader from '../../components/common/Loader';
 import EmptyState from '../../components/common/EmptyState';
-import Modal from '../../components/modals/Modal';
+import { card, Hero } from '../../components/parent/ParentUI';
 import Button from '../../components/forms/Button';
+import ChildProfile from '../../components/parent/ChildProfile';
 import api from '../../utils/api';
 import { formatDate, formatAddress } from '../../utils/helpers';
 
@@ -44,17 +44,11 @@ const ParentChildren = () => {
   };
 
   if (loading) return <Loader />;
+  if (viewingChild) return <ChildProfile child={viewingChild} onBack={() => setViewingChild(null)} />;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="My Children"
-        subtitle="Manage academic profiles and enrollment records for your family"
-        breadcrumbs={[
-          { label: 'Parent', href: '/parent/dashboard' },
-          { label: 'Children' },
-        ]}
-      />
+      <Hero title="My Children" subtitle="Profiles and records of your linked children" />
 
       {children.length === 0 ? (
         <EmptyState
@@ -67,12 +61,12 @@ const ParentChildren = () => {
           {children.map((child) => (
             <div
               key={child._id}
-              className="card p-6 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm hover:shadow-md transition-all h-full flex flex-col justify-between bg-white dark:bg-[#162033]"
+              className="rounded-3xl p-6 border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-xl motion-safe:hover:-translate-y-1 transition-all h-full flex flex-col justify-between bg-white dark:bg-[#162033]"
             >
               <div>
                 <div className="flex items-start gap-4 mb-5">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 flex items-center justify-center text-white text-2xl font-bold shadow-md">
-                    {child.user?.name?.charAt(0) || 'S'}
+                    {child.user?.avatar ? <img src={child.user.avatar} alt={child.user.name} className="w-full h-full rounded-[inherit] object-cover" /> : child.user?.name?.charAt(0) || 'S'}
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
@@ -148,46 +142,6 @@ const ParentChildren = () => {
         </div>
       )}
 
-      <Modal
-        isOpen={Boolean(viewingChild)}
-        onClose={() => setViewingChild(null)}
-        title="Student Profile Details"
-        size="lg"
-      >
-        {viewingChild && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
-                  {viewingChild.user?.name?.charAt(0)?.toUpperCase() || 'S'}
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {viewingChild.user?.name || '—'}
-                  </h3>
-                  <p className="text-slate-500">{viewingChild.user?.email || '—'}</p>
-                </div>
-              </div>
-              <StatusBadge status={viewingChild.status || 'active'} />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-              <div className="flex justify-between"><span className="text-slate-500">Class</span><span className="font-semibold text-slate-900 dark:text-white">{viewingChild.class?.name || '—'} {viewingChild.section ? `(${viewingChild.section})` : ''}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Student ID</span><span className="font-mono font-semibold text-slate-900 dark:text-white">{viewingChild.studentId || '—'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Roll Number</span><span className="font-semibold text-slate-900 dark:text-white">{viewingChild.rollNumber || '—'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Gender</span><span className="font-semibold capitalize text-slate-900 dark:text-white">{viewingChild.gender || '—'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Phone</span><span className="font-semibold text-slate-900 dark:text-white">{viewingChild.phone || 'Not Configured'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Address</span><span className="font-semibold text-slate-900 dark:text-white">{formatAddress(viewingChild.address || viewingChild.user?.address) || 'Not Configured'}</span></div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button variant="secondary" onClick={() => setViewingChild(null)}>
-                Close
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

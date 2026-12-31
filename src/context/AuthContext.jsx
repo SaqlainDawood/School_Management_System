@@ -17,6 +17,27 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
 
+  // localStorage is shared between browser tabs. If another tab logs in or out
+  // (e.g. a teacher signs in while an admin tab is still open), this tab must
+  // follow, otherwise it keeps showing the old user while sending the new
+  // user's token, which produces "User role teacher is not authorized...".
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== null && e.key !== 'token') return;
+      const next = localStorage.getItem('token');
+      setToken((prev) => {
+        if (prev === next) return prev;
+        if (next && prev) {
+          toast.info('Your session was changed in another tab.');
+        }
+        return next;
+      });
+      if (!next) setUser(null);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   useEffect(() => {
     if (token) {
       loadUser();
